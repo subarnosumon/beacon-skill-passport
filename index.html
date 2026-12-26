@@ -107,7 +107,6 @@
     }
 
     .subtitle { font-size: 12px; color: var(--muted); margin-top: 2px; }
-
     .topbar-actions { display: flex; align-items: center; gap: 8px; }
 
     .btn-icon {
@@ -122,7 +121,6 @@
       backdrop-filter: blur(12px);
       white-space: nowrap;
     }
-
     .btn-icon:active { transform: scale(0.97); }
 
     .container {
@@ -157,7 +155,11 @@
     }
 
     .stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-    .stats-grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+    .stats-grid-4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    @media (min-width: 600px) {
+      .stats-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+
     .stat-box {
       background: var(--surface-2);
       border: 1px solid var(--border);
@@ -206,15 +208,33 @@
       color: var(--blue);
       border: 1px solid rgba(59, 130, 246, 0.35);
       border-radius: 12px;
-      padding: 10px 12px;
+      padding: 10px 8px;
       font-weight: 600;
-      font-size: 13px;
+      font-size: 12.5px;
       cursor: pointer;
       width: 100%;
-      white-space: nowrap;
+      text-align: center;
+      line-height: 1.25;
+      white-space: normal;
+      word-break: break-word;
     }
 
-    .quick-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    /* Fixed mobile overflow for quick action buttons */
+    .quick-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .quick-grid .btn-secondary {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 10px 6px;
+      font-size: 12px;
+      min-height: 54px;
+    }
 
     .emp-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
     .emp-card {
@@ -392,7 +412,6 @@
       margin-bottom: 4px;
     }
     .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .form-row-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 
     .notice-ok {
       background: var(--accent-soft);
@@ -421,7 +440,7 @@
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 10px 12px;
-      max-height: 240px;
+      max-height: 260px;
       overflow-y: auto;
       font-size: 12px;
     }
@@ -560,9 +579,9 @@
         </div>
 
         <div class="quick-grid">
-          <button class="btn-secondary" onclick="openModal('floorModal')">🏢 Floors</button>
-          <button class="btn-secondary" style="background: var(--accent-soft); color:var(--accent); border-color:rgba(16,185,129,0.35);" onclick="openFeatureModal('hourlyIndividual')">⏱️ Hourly Entry</button>
-          <button class="btn-secondary" onclick="openFeatureModal('periodReport')">📊 Report & Export</button>
+          <button class="btn-secondary" onclick="openModal('floorModal')"><span>🏢</span><span>Floors</span></button>
+          <button class="btn-secondary" style="background: var(--accent-soft); color:var(--accent); border-color:rgba(16,185,129,0.35);" onclick="openFeatureModal('hourlyIndividual')"><span>⏱️</span><span>Hourly Entry</span></button>
+          <button class="btn-secondary" onclick="openFeatureModal('periodReport')"><span>📊</span><span>Report & Export</span></button>
         </div>
       </div>
     </div>
@@ -604,7 +623,7 @@
 
       <div id="floorPendingWrap" class="hidden">
         <div class="empty-msg">
-          এই ফ্লোরের ডেটা এখনো Supabase-এ যুক্ত করা হয়নি। ডেটা আপডেট করলেই 1st Floor-এর মতো একই ড্যাশবোর্ড এখানে চালু হয়ে যাবে।
+          Data for this floor has not been uploaded to Supabase yet. Once uploaded, the same dashboard view will activate automatically.
         </div>
       </div>
     </div>
@@ -682,11 +701,11 @@
         </button>
         <button class="menu-item" onclick="openFeatureModal('hourlyIndividual')">
           <div class="menu-item-title">2. Hourly Production Entry (Auto-Line Lock + SMV + Eff.)</div>
-          <div class="menu-item-sub">ID দিলে Line অটো লক, Process দিলে SMV অটো, Hours & Total বসালে Efficiency</div>
+          <div class="menu-item-sub">Auto-locks line by ID, auto-fills SMV by process & calculates Efficiency</div>
         </button>
         <button class="menu-item" onclick="openFeatureModal('periodReport')">
           <div class="menu-item-title">3. Weekly / Monthly Operator Report & Export</div>
-          <div class="menu-item-sub">Date range দিয়ে Total বের করুন এবং Excel (.xlsx) বা PDF এক্সপোর্ট করুন</div>
+          <div class="menu-item-sub">Select date range to view totals & export as Excel (.xlsx) or PDF</div>
         </button>
         <button class="menu-item" onclick="openFeatureModal('switchAssignment')">
           <div class="menu-item-title">4. Switch Daily Assignment (Live)</div>
@@ -772,14 +791,8 @@
       { name: 'Unit-5 (7th)', lines: '53–60', min: 53, max: 60 }
     ];
 
-    const HOURLY_IND_TABLES = [
-      'hourly_individual_production',
-      'hourly_production',
-      'individual_hourly_production',
-      'hourly_logs'
-    ];
     const LOCAL_QUEUE_KEY = 'beacon_local_hourly_ind_v1';
-    let resolvedHourlyIndTable = null;
+    const SMV_CACHE_KEY = 'beacon_process_smv_cache_v1';
 
     let allLines = [];
     let allEmployees = [];
@@ -803,6 +816,16 @@
       const d = new Date();
       d.setDate(d.getDate() + Number(days || 0));
       return d.toISOString().slice(0, 10);
+    }
+
+    function readJsonStorage(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch { return fallback; }
+    }
+    function writeJsonStorage(key, value) {
+      try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
     }
 
     function findEmployeeByCodeOrId(input) {
@@ -834,16 +857,18 @@
       if (!proc) return 0;
       const candidates = [
         proc.smv, proc.sam, proc.smv_min, proc.standard_smv,
-        proc.cycle_time, proc.standard_minute_value
+        proc.cycle_time, proc.standard_minute_value, proc.smv_value
       ];
       for (const v of candidates) {
         const n = Number(v);
         if (!Number.isNaN(n) && n > 0) return n;
       }
-      return 0;
+      const cache = readJsonStorage(SMV_CACHE_KEY, {});
+      const cached = Number(cache[String(proc.id || '')] || 0);
+      return cached > 0 ? cached : 0;
     }
 
-    function empSuggestInputHtml(inputId, listId, placeholder = 'নাম বা Employee ID লিখুন...', onPickFn = '') {
+    function empSuggestInputHtml(inputId, listId, placeholder = 'Type Name or Employee ID...', onPickFn = '') {
       return `
         <div class="suggest-wrap">
           <input type="text" id="${inputId}" autocomplete="off" inputmode="search" placeholder="${placeholder}"
@@ -860,7 +885,7 @@
       if (!input || !list) return;
 
       if (!allEmployees.length) {
-        list.innerHTML = '<div class="empty-msg">Employee তালিকা এখনো লোড হয়নি</div>';
+        list.innerHTML = '<div class="empty-msg">Employee list is still loading...</div>';
         list.classList.remove('hidden');
         return;
       }
@@ -882,11 +907,11 @@
       list.innerHTML = matches.map(e => {
         const code = String(e.employee_code || e.id || '');
         const name = String(e.full_name || 'Unknown');
-        const label = `${name} (${code})`.replace(/'/g, "\\'");
+        const label = `${name} (${code})`.replace(/'/g, "\'");
         return `
           <div class="suggest-item"
-            onmousedown="event.preventDefault(); pickEmpSuggestion('${inputId}', '${listId}', '${code.replace(/'/g, "\\'")}', '${label}', '${onPickFn}')"
-            onclick="pickEmpSuggestion('${inputId}', '${listId}', '${code.replace(/'/g, "\\'")}', '${label}', '${onPickFn}')">
+            onmousedown="event.preventDefault(); pickEmpSuggestion('${inputId}', '${listId}', '${code.replace(/'/g, "\'")}', '${label}', '${onPickFn}')"
+            onclick="pickEmpSuggestion('${inputId}', '${listId}', '${code.replace(/'/g, "\'")}', '${label}', '${onPickFn}')">
             <span>${name}</span>
             <span class="suggest-code">${code}</span>
           </div>
@@ -904,13 +929,6 @@
       }
       if (list) list.classList.add('hidden');
       if (onPickFn === 'autoLockLineForHourly') autoLockLineForHourly();
-    }
-
-    function readLocalQueue(key) {
-      try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; }
-    }
-    function writeLocalQueue(key, rows) {
-      try { localStorage.setItem(key, JSON.stringify(rows.slice(0, 200))); } catch {}
     }
 
     function setFeedback(type, msg) {
@@ -1092,8 +1110,8 @@
     }
 
     function empCardHtml(emp) {
-      const nameSafe = (emp.full_name || 'Unknown').replace(/'/g, "\\'");
-      const codeSafe = String(emp.employee_code || 'N/A').replace(/'/g, "\\'");
+      const nameSafe = (emp.full_name || 'Unknown').replace(/'/g, "\'");
+      const codeSafe = String(emp.employee_code || 'N/A').replace(/'/g, "\'");
       return `
         <div class="emp-card">
           <div>
@@ -1174,7 +1192,7 @@
           <div id="featFeedback" class="hidden"></div>
           <div class="form-group">
             <label><span>Employee ID / Name</span><span id="hiEmpInfo" style="color:var(--accent);font-weight:600;"></span></label>
-            ${empSuggestInputHtml('hiEmpCode', 'hiEmpSuggest', 'ID বা নাম লিখুন (যেমন: 40110001)...', 'autoLockLineForHourly')}
+            ${empSuggestInputHtml('hiEmpCode', 'hiEmpSuggest', 'Type ID or Name (e.g. 40110004)...', 'autoLockLineForHourly')}
           </div>
           <div class="form-row-2">
             <div class="form-group">
@@ -1195,18 +1213,18 @@
               <select id="hiProcId" onchange="onHourlyProcessChange()">${processOptionsHtml()}</select>
             </div>
             <div class="form-group">
-              <label><span>SMV (Auto)</span></label>
-              <input type="number" step="0.001" id="hiSmv" readonly placeholder="0.000" />
+              <label><span>SMV (Auto / Editable)</span></label>
+              <input type="number" step="0.001" min="0" id="hiSmv" placeholder="e.g. 0.450" oninput="onSmvManualChange()" />
             </div>
           </div>
           <div class="form-row-2">
             <div class="form-group">
-              <label><span>কয় ঘণ্টার প্রোডাকশন (Hours)</span></label>
+              <label><span>Working Hours</span></label>
               <input type="number" step="0.5" min="0.5" max="15" id="hiHours" value="8" oninput="previewHourlyEfficiency()" />
             </div>
             <div class="form-group">
-              <label><span>টোটাল প্রোডাকশন (Total Pcs)</span></label>
-              <input type="number" min="1" id="hiTotalQty" placeholder="e.g. 460" oninput="previewHourlyEfficiency()" />
+              <label><span>Total Output (Pcs)</span></label>
+              <input type="number" min="1" id="hiTotalQty" placeholder="e.g. 800" oninput="previewHourlyEfficiency()" />
             </div>
           </div>
           <div class="eff-banner" id="hiEffPreview">
@@ -1216,7 +1234,7 @@
           </div>
           <div class="action-btn-row">
             <button class="btn-primary" style="flex:1;" onclick="submitHourlyIndividual()">Save & Show Efficiency</button>
-            <button class="btn-secondary" style="width:auto;" onclick="loadRecentRecords('hourly_individual_production')">Check Records</button>
+            <button class="btn-secondary" style="width:auto;padding:10px 14px;" onclick="loadRecentRecords('hourly_individual_production')">Check Records</button>
           </div>
           <div id="featRecords" class="record-box hidden"></div>
         `;
@@ -1233,13 +1251,13 @@
         body.innerHTML = `
           <div id="featFeedback" class="hidden"></div>
           <div class="form-group">
-            <label><span>Operator ID / Name (ফাঁকা রাখলে All Operators)</span></label>
-            ${empSuggestInputHtml('rpEmpCode', 'rpEmpSuggest', 'ID বা নাম লিখুন (All এর জন্য ফাঁকা রাখুন)')}
+            <label><span>Operator ID / Name (Leave blank for All Operators)</span></label>
+            ${empSuggestInputHtml('rpEmpCode', 'rpEmpSuggest', 'Enter ID or Name (blank = All)')}
           </div>
           <div class="form-row-2">
             <div class="form-group">
               <label><span>From Date</span></label>
-              <input type="date" id="rpFrom" value="${shiftDateISO(-30)}" />
+              <input type="date" id="rpFrom" value="2026-11-01" />
             </div>
             <div class="form-group">
               <label><span>To Date</span></label>
@@ -1249,11 +1267,12 @@
           <div class="action-btn-row" style="margin-top:0;margin-bottom:10px;">
             <button type="button" class="btn-sm" onclick="setReportRange('weekly')">Last 7 Days (Weekly)</button>
             <button type="button" class="btn-sm" onclick="setReportRange('monthly')">This Month (Monthly)</button>
+            <button type="button" class="btn-sm" onclick="setReportRange('all')">Nov–Dec 2026</button>
           </div>
           <div class="action-btn-row">
             <button class="btn-primary" style="flex:1;" onclick="runPeriodReport()">Generate Total Data</button>
-            <button class="btn-secondary" style="width:auto;" onclick="exportReportExcel()">📊 Excel</button>
-            <button class="btn-secondary" style="width:auto;" onclick="exportReportPDF()">📄 PDF</button>
+            <button class="btn-secondary" style="width:auto;padding:10px 14px;" onclick="exportReportExcel()">📊 Excel</button>
+            <button class="btn-secondary" style="width:auto;padding:10px 14px;" onclick="exportReportPDF()">📄 PDF</button>
           </div>
           <div id="rpSummary" class="stats-grid-4 hidden" style="margin-top:12px;"></div>
           <div id="rpTableWrap" class="record-box hidden" style="max-height:300px;"></div>
@@ -1267,7 +1286,7 @@
           <div class="form-group"><label>Assignment Date</label><input type="date" id="asDate" value="${todayISO()}" /></div>
           <div class="action-btn-row">
             <button class="btn-primary" style="flex:1;" onclick="submitAssignment()">Submit Assignment</button>
-            <button class="btn-secondary" style="width:auto;" onclick="loadRecentRecords('daily_assignments')">Check Records</button>
+            <button class="btn-secondary" style="width:auto;padding:10px 14px;" onclick="loadRecentRecords('daily_assignments')">Check Records</button>
           </div>
           <div id="featRecords" class="record-box hidden"></div>
         `;
@@ -1281,7 +1300,7 @@
           <div class="form-group"><label>Hourly Output (Pcs)</label><input type="number" id="hlQty" placeholder="e.g. 145" /></div>
           <div class="action-btn-row">
             <button class="btn-primary" style="flex:1;" onclick="submitHourlyLine()">Submit Line Log</button>
-            <button class="btn-secondary" style="width:auto;" onclick="loadRecentRecords('hourly_line_production')">Check Records</button>
+            <button class="btn-secondary" style="width:auto;padding:10px 14px;" onclick="loadRecentRecords('hourly_line_production')">Check Records</button>
           </div>
           <div id="featRecords" class="record-box hidden"></div>
         `;
@@ -1295,7 +1314,7 @@
           <div class="form-group"><label>Efficiency % (Optional)</label><input type="number" id="skEff" min="0" max="150" placeholder="e.g. 85" /></div>
           <div class="action-btn-row">
             <button class="btn-primary" style="flex:1;" onclick="submitSkillEval()">Submit Rating</button>
-            <button class="btn-secondary" style="width:auto;" onclick="loadRecentRecords('employee_skills')">Check Records</button>
+            <button class="btn-secondary" style="width:auto;padding:10px 14px;" onclick="loadRecentRecords('employee_skills')">Check Records</button>
           </div>
           <div id="featRecords" class="record-box hidden"></div>
         `;
@@ -1367,7 +1386,22 @@
       const procId = document.getElementById('hiProcId')?.value;
       const smvInput = document.getElementById('hiSmv');
       const pObj = processObjMap.get(String(procId || ''));
-      if (smvInput) smvInput.value = pObj && pObj._smv > 0 ? pObj._smv : '';
+      if (smvInput) {
+        smvInput.value = pObj && pObj._smv > 0 ? pObj._smv : '';
+      }
+      previewHourlyEfficiency();
+    }
+
+    function onSmvManualChange() {
+      const procId = document.getElementById('hiProcId')?.value;
+      const val = Number(document.getElementById('hiSmv')?.value || 0);
+      if (procId && val > 0) {
+        const cache = readJsonStorage(SMV_CACHE_KEY, {});
+        cache[String(procId)] = val;
+        writeJsonStorage(SMV_CACHE_KEY, cache);
+        const pObj = processObjMap.get(String(procId));
+        if (pObj) pObj._smv = val;
+      }
       previewHourlyEfficiency();
     }
 
@@ -1402,7 +1436,7 @@
       const emp = findEmployeeByCodeOrId(document.getElementById('asEmpCode').value);
       const lineId = resolveLineId(document.getElementById('asLineId').value);
       const workDate = document.getElementById('asDate').value.trim() || todayISO();
-      if (!emp) return setFeedback('err', 'Employee Name বা ID পাওয়া যায়নি।');
+      if (!emp) return setFeedback('err', 'Employee Name or ID not found.');
 
       const lineObj = lineMetaMap.get(String(lineId)) || {};
       const rowPayload = {
@@ -1424,7 +1458,7 @@
       }
       await refreshAssignmentsMap();
       filterFloorData();
-      setFeedback('ok', `${emp.full_name} (${emp.employee_code})-এর অ্যাসাইনমেন্ট আপডেট হয়েছে।`);
+      setFeedback('ok', `Assignment updated for ${emp.full_name} (${emp.employee_code}).`);
       await loadRecentRecords('daily_assignments');
     }
 
@@ -1436,66 +1470,49 @@
       const workDate = document.getElementById('hiDate').value || todayISO();
       const calc = previewHourlyEfficiency();
 
-      if (!emp) return setFeedback('err', 'সঠিক Employee ID বা নাম দিন।');
-      if (calc.hours <= 0 || calc.totalQty <= 0) return setFeedback('err', 'কয় ঘণ্টার প্রোডাকশন এবং টোটাল প্রোডাকশন সঠিকভাবে দিন।');
+      if (!emp) return setFeedback('err', 'Please enter a valid Employee ID or Name.');
+      if (calc.hours <= 0 || calc.totalQty <= 0) return setFeedback('err', 'Please enter valid Working Hours and Total Output.');
 
-      const pObj = processObjMap.get(String(processId || ''));
-      const payload = {
+      // Save to Supabase using exact schema of hourly_individual_production
+      const dbPayload = {
         employee_id: emp.id,
         line_id: lineId,
         process_id: processId,
-        hour_no: calc.hours,
-        working_hours: calc.hours,
+        hour_no: Math.round(calc.hours),
         output_qty: calc.totalQty,
+        work_date: workDate
+      };
+
+      const { error } = await db.from('hourly_individual_production').insert(dbPayload);
+      const pObj = processObjMap.get(String(processId || ''));
+      const procLabel = pObj ? (pObj.process_name || pObj.name || processId) : processId;
+      const lineLabel = lineMetaMap.get(String(lineId))?.line_name || lineId;
+
+      const draftRecord = {
+        ...dbPayload,
+        working_hours: calc.hours,
         total_qty: calc.totalQty,
         smv: calc.smv,
         target_qty: calc.targetQty,
         efficiency: calc.efficiency,
-        work_date: workDate
-      };
-
-      const candidates = resolvedHourlyIndTable
-        ? [resolvedHourlyIndTable, ...HOURLY_IND_TABLES.filter(t => t !== resolvedHourlyIndTable)]
-        : HOURLY_IND_TABLES;
-
-      let savedTable = null;
-      let lastErr = '';
-
-      for (const tbl of candidates) {
-        const { error } = await db.from(tbl).insert(payload);
-        if (!error) {
-          savedTable = tbl;
-          resolvedHourlyIndTable = tbl;
-          break;
-        }
-        lastErr = error.message || '';
-        const missingTable = lastErr.includes('schema cache') || lastErr.includes('does not exist') || lastErr.includes('column');
-        if (!missingTable) {
-          return setFeedback('err', `Save failed (${tbl}): ${lastErr}`);
-        }
-      }
-
-      const draftRecord = {
-        ...payload,
         employee_code: emp.employee_code,
         employee_name: emp.full_name,
-        process_name: pObj ? (pObj.process_name || pObj.name || processId) : processId,
-        line_name: lineMetaMap.get(String(lineId))?.line_name || lineId,
-        saved_mode: savedTable ? `supabase:${savedTable}` : 'local_draft',
+        process_name: procLabel,
+        line_name: lineLabel,
+        saved_mode: error ? 'local_draft' : 'supabase',
         created_at: new Date().toISOString()
       };
 
-      const queue = readLocalQueue(LOCAL_QUEUE_KEY);
+      const queue = readJsonStorage(LOCAL_QUEUE_KEY, []);
       queue.unshift(draftRecord);
-      writeLocalQueue(LOCAL_QUEUE_KEY, queue);
+      writeJsonStorage(LOCAL_QUEUE_KEY, queue.slice(0, 300));
 
-      const procLabel = pObj ? (pObj.process_name || pObj.name || processId) : processId;
-      if (savedTable) {
-        setFeedback('ok', `${emp.full_name} • ${procLabel} (SMV ${calc.smv}) • ${calc.hours}h • Total ${calc.totalQty} pcs → Efficiency ${calc.efficiency}% [${savedTable}]`);
+      if (error) {
+        setFeedback('err', `Database notice: ${error.message}. Saved locally (Eff: ${calc.efficiency}%).`);
       } else {
-        setFeedback('ok', `${emp.full_name} • ${procLabel} • ${calc.hours}h • Total ${calc.totalQty} pcs → Efficiency ${calc.efficiency}% (Local Draft saved)`);
+        setFeedback('ok', `Saved! ${emp.full_name} • ${procLabel} • ${calc.hours}h • ${calc.totalQty} pcs • Efficiency: ${calc.efficiency}%`);
       }
-      await loadRecentRecords(savedTable || 'hourly_individual_production');
+      await loadRecentRecords('hourly_individual_production');
     }
 
     async function submitHourlyLine() {
@@ -1503,7 +1520,7 @@
       const hourNo = Number(document.getElementById('hlHour').value || 1);
       const targetQty = Number(document.getElementById('hlTarget').value || 0);
       const outputQty = Number(document.getElementById('hlQty').value || 0);
-      if (outputQty <= 0) return setFeedback('err', 'সঠিক Line Output (Pcs) দিন।');
+      if (outputQty <= 0) return setFeedback('err', 'Please enter a valid Line Output (Pcs).');
 
       const { error } = await db.from('hourly_line_production').insert({
         line_id: lineId,
@@ -1513,7 +1530,7 @@
         work_date: todayISO()
       });
       if (error) return setFeedback('err', 'Save failed: ' + error.message);
-      setFeedback('ok', `Line Hour ${hourNo} (${outputQty} pcs) সেভ হয়েছে।`);
+      setFeedback('ok', `Line Hour ${hourNo} (${outputQty} pcs) saved successfully.`);
       await loadRecentRecords('hourly_line_production');
     }
 
@@ -1522,7 +1539,7 @@
       const processId = document.getElementById('skProcId').value;
       const skillLevel = Number(document.getElementById('skLevel').value || 3);
       const effVal = document.getElementById('skEff').value;
-      if (!emp) return setFeedback('err', 'Employee Name বা ID পাওয়া যায়নি।');
+      if (!emp) return setFeedback('err', 'Employee Name or ID not found.');
 
       const payload = {
         employee_id: emp.id,
@@ -1539,7 +1556,7 @@
       document.getElementById('fac-skills').textContent = totalSkillCount;
       document.getElementById('fl-skills').textContent = totalSkillCount;
       await renderMachineDashboard();
-      setFeedback('ok', `${emp.full_name}-এর Skill Level ${skillLevel} সেভ হয়েছে ও ম্যাট্রিক্স আপডেট হয়েছে।`);
+      setFeedback('ok', `Skill Level ${skillLevel} saved for ${emp.full_name}. Matrix updated.`);
       await loadRecentRecords('employee_skills');
     }
 
@@ -1553,69 +1570,113 @@
         const d = new Date();
         fromEl.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
       }
+      if (mode === 'all' && fromEl) fromEl.value = '2026-11-01';
     }
 
     async function runPeriodReport() {
       const empRaw = document.getElementById('rpEmpCode')?.value.trim() || '';
       const emp = empRaw ? findEmployeeByCodeOrId(empRaw) : null;
-      const fromDate = document.getElementById('rpFrom')?.value || shiftDateISO(-30);
+      const fromDate = document.getElementById('rpFrom')?.value || '2026-11-01';
       const toDate = document.getElementById('rpTo')?.value || todayISO();
 
-      let rows = [];
-      const targetTables = resolvedHourlyIndTable ? [resolvedHourlyIndTable] : HOURLY_IND_TABLES;
-      for (const tbl of targetTables) {
-        let q = db.from(tbl).select('*').gte('work_date', fromDate).lte('work_date', toDate).limit(2000);
-        if (emp) q = q.eq('employee_id', emp.id);
-        const { data, error } = await q;
-        if (!error && Array.isArray(data)) {
-          rows = data;
-          resolvedHourlyIndTable = tbl;
-          break;
-        }
-      }
+      const empMap = new Map(allEmployees.map(e => [String(e.id), e]));
+      const combined = [];
 
-      const localRows = readLocalQueue(LOCAL_QUEUE_KEY).filter(r => {
+      // 1. Fetch from daily_operator_production (matched by card_no)
+      try {
+        let q1 = db.from('daily_operator_production').select('*').gte('work_date', fromDate).lte('work_date', toDate).limit(2000);
+        const cardFilter = emp ? String(emp.employee_code || '') : empRaw;
+        if (cardFilter) q1 = q1.eq('card_no', cardFilter);
+        const { data: dRows, error: dErr } = await q1;
+        if (!dErr && Array.isArray(dRows)) {
+          dRows.forEach(r => {
+            const hrs = Number(r.working_hr || 0);
+            const qty = Number(r.achieve_qty || 0);
+            const target = Number(r.target_qty || 0);
+            const eff = Number(r.efficiency ?? (target > 0 ? (qty / target) * 100 : 0));
+            const eMatch = allEmployees.find(e => String(e.employee_code || '') === String(r.card_no || ''));
+            combined.push({
+              work_date: r.work_date || todayISO(),
+              employee_code: r.card_no || '',
+              employee_name: eMatch?.full_name || r.card_no || 'Operator',
+              line_name: r.line_info || '-',
+              process_name: r.process_name || '-',
+              hours: hrs,
+              total_qty: qty,
+              target_qty: target,
+              efficiency: +eff.toFixed(2),
+              source: 'daily_op'
+            });
+          });
+        }
+      } catch (e) { console.warn('daily_operator_production error:', e); }
+
+      // 2. Fetch from hourly_individual_production (matched by employee_id)
+      try {
+        let q2 = db.from('hourly_individual_production').select('*').gte('work_date', fromDate).lte('work_date', toDate).limit(2000);
+        if (emp) q2 = q2.eq('employee_id', emp.id);
+        const { data: hRows, error: hErr } = await q2;
+        if (!hErr && Array.isArray(hRows)) {
+          hRows.forEach(r => {
+            const eObj = empMap.get(String(r.employee_id));
+            const hrs = Number(r.hour_no || 0);
+            const qty = Number(r.output_qty || 0);
+            const smv = Number(processObjMap.get(String(r.process_id || ''))?._smv || 0);
+            const target = smv && hrs ? Math.round((hrs * 60) / smv) : 0;
+            const eff = target > 0 ? +((qty / target) * 100).toFixed(2) : 0;
+            combined.push({
+              work_date: r.work_date || todayISO(),
+              employee_code: eObj?.employee_code || '',
+              employee_name: eObj?.full_name || String(r.employee_id || 'Operator'),
+              line_name: lineMetaMap.get(String(r.line_id || ''))?.line_name || String(r.line_id || '-'),
+              process_name: processMap.get(String(r.process_id || '')) || String(r.process_id || '-'),
+              hours: hrs,
+              total_qty: qty,
+              target_qty: target,
+              efficiency: eff,
+              source: 'hourly_ind'
+            });
+          });
+        }
+      } catch (e) { console.warn('hourly_individual_production error:', e); }
+
+      // 3. Include local drafts for instant feedback
+      const localRows = readJsonStorage(LOCAL_QUEUE_KEY, []).filter(r => {
         const wd = r.work_date || todayISO();
         const inRange = wd >= fromDate && wd <= toDate;
-        const matchEmp = !emp || String(r.employee_id) === String(emp.id);
-        return inRange && matchEmp;
+        const matchEmp = !empRaw
+          || (emp && String(r.employee_id) === String(emp.id))
+          || String(r.employee_code || '') === empRaw;
+        return inRange && matchEmp && r.saved_mode === 'local_draft';
       });
-
-      const merged = [...rows, ...localRows];
-      const empMap = new Map(allEmployees.map(e => [String(e.id), e]));
-
-      const normalized = merged.map(r => {
-        const eObj = empMap.get(String(r.employee_id));
-        const hrs = Number(r.working_hours ?? r.hour_no ?? 0);
-        const qty = Number(r.total_qty ?? r.output_qty ?? 0);
-        const smv = Number(r.smv ?? processObjMap.get(String(r.process_id || ''))?._smv ?? 0);
-        const targetQty = Number(r.target_qty ?? (smv && hrs ? Math.round((hrs * 60) / smv) : 0));
-        const eff = Number(r.efficiency ?? (targetQty > 0 ? (qty / targetQty) * 100 : 0));
-        return {
+      localRows.forEach(r => {
+        combined.push({
           work_date: r.work_date || todayISO(),
-          employee_code: r.employee_code || eObj?.employee_code || '',
-          employee_name: r.employee_name || eObj?.full_name || r.employee_id || 'Unknown',
-          line_name: r.line_name || lineMetaMap.get(String(r.line_id || ''))?.line_name || r.line_id || '-',
-          process_name: r.process_name || processMap.get(String(r.process_id || '')) || r.process_id || '-',
-          hours: hrs,
-          total_qty: qty,
-          target_qty: targetQty,
-          efficiency: +eff.toFixed(2)
-        };
+          employee_code: r.employee_code || '',
+          employee_name: r.employee_name || 'Draft',
+          line_name: r.line_name || '-',
+          process_name: r.process_name || '-',
+          hours: Number(r.working_hours || r.hour_no || 0),
+          total_qty: Number(r.total_qty || r.output_qty || 0),
+          target_qty: Number(r.target_qty || 0),
+          efficiency: Number(r.efficiency || 0),
+          source: 'draft'
+        });
       });
 
-      const totalHours = normalized.reduce((s, r) => s + r.hours, 0);
-      const totalQty = normalized.reduce((s, r) => s + r.total_qty, 0);
-      const totalTarget = normalized.reduce((s, r) => s + r.target_qty, 0);
+      const totalHours = +combined.reduce((s, r) => s + r.hours, 0).toFixed(1);
+      const totalQty = combined.reduce((s, r) => s + r.total_qty, 0);
+      const totalTarget = combined.reduce((s, r) => s + r.target_qty, 0);
+      const effRows = combined.filter(r => r.efficiency > 0);
       const avgEff = totalTarget > 0
         ? ((totalQty / totalTarget) * 100).toFixed(2)
-        : (normalized.length ? (normalized.reduce((s, r) => s + r.efficiency, 0) / normalized.length).toFixed(2) : '0.00');
+        : (effRows.length ? (effRows.reduce((s, r) => s + r.efficiency, 0) / effRows.length).toFixed(2) : '0.00');
 
       lastReportState = {
-        label: emp ? `${emp.full_name} (${emp.employee_code})` : 'All Operators',
+        label: emp ? `${emp.full_name} (${emp.employee_code})` : (empRaw || 'All Operators'),
         fromDate, toDate,
         totalHours, totalQty, totalTarget, avgEff,
-        rows: normalized
+        rows: combined
       };
 
       const sumEl = document.getElementById('rpSummary');
@@ -1629,8 +1690,9 @@
 
       const tblWrap = document.getElementById('rpTableWrap');
       tblWrap.classList.remove('hidden');
-      if (!normalized.length) {
-        tblWrap.innerHTML = '<div class="empty-msg">এই Date range-এ কোনো ডেটা পাওয়া যায়নি।</div>';
+      if (!combined.length) {
+        tblWrap.innerHTML = '<div class="empty-msg">No records found for this operator and date range. Try leaving Operator blank or selecting Nov–Dec 2026.</div>';
+        setFeedback('err', 'No data found in the selected range.');
         return;
       }
       tblWrap.innerHTML = `
@@ -1640,7 +1702,7 @@
               <tr><th>Date</th><th>Operator</th><th>Line</th><th>Process</th><th>Hrs</th><th>Total</th><th>Eff%</th></tr>
             </thead>
             <tbody>
-              ${normalized.map(r => `
+              ${combined.map(r => `
                 <tr>
                   <td>${r.work_date}</td>
                   <td>${r.employee_name}</td>
@@ -1655,27 +1717,27 @@
           </table>
         </div>
       `;
-      setFeedback('ok', `${lastReportState.label} • ${fromDate} to ${toDate} • ${normalized.length} rows ready.`);
+      setFeedback('ok', `${lastReportState.label} • ${fromDate} to ${toDate} • ${combined.length} records loaded.`);
     }
 
     function exportReportExcel() {
       if (!lastReportState || !lastReportState.rows.length) {
-        return setFeedback('err', 'আগে Generate Total Data চাপুন।');
+        return setFeedback('err', 'Please click Generate Total Data first.');
       }
-      if (!window.XLSX) return setFeedback('err', 'Excel library লোড হয়নি।');
+      if (!window.XLSX) return setFeedback('err', 'Excel library failed to load.');
       const ws = XLSX.utils.json_to_sheet(lastReportState.rows);
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, 'Operator_Report');
       XLSX.writeFile(wb, `Beacon_Report_${lastReportState.fromDate}_to_${lastReportState.toDate}.xlsx`);
-      setFeedback('ok', 'Excel ফাইল ডাউনলোড শুরু হয়েছে।');
+      setFeedback('ok', 'Excel file download started.');
     }
 
     function exportReportPDF() {
       if (!lastReportState || !lastReportState.rows.length) {
-        return setFeedback('err', 'আগে Generate Total Data চাপুন।');
+        return setFeedback('err', 'Please click Generate Total Data first.');
       }
       const jsPDF = window.jspdf?.jsPDF;
-      if (!jsPDF) return setFeedback('err', 'PDF library লোড হয়নি।');
+      if (!jsPDF) return setFeedback('err', 'PDF library failed to load.');
       const doc = new jsPDF({ orientation: 'landscape' });
       doc.setFontSize(13);
       doc.text(`Beacon Knit Wear Ltd. (Fac-02) - ${lastReportState.label}`, 14, 14);
@@ -1690,7 +1752,7 @@
         ])
       });
       doc.save(`Beacon_Report_${lastReportState.fromDate}_to_${lastReportState.toDate}.pdf`);
-      setFeedback('ok', 'PDF ফাইল ডাউনলোড শুরু হয়েছে।');
+      setFeedback('ok', 'PDF file download started.');
     }
 
     async function loadRecentRecords(tableName) {
@@ -1699,39 +1761,20 @@
       box.classList.remove('hidden');
       box.innerHTML = '<div class="empty-msg">Loading recent records...</div>';
 
-      const targetTables = tableName === 'hourly_individual_production'
-        ? (resolvedHourlyIndTable ? [resolvedHourlyIndTable] : HOURLY_IND_TABLES)
-        : [tableName];
-
-      for (const tbl of targetTables) {
-        const { data, error } = await db.from(tbl).select('*').order('id', { ascending: false }).limit(10);
-        if (!error) {
-          if (!data || !data.length) {
-            box.innerHTML = `<div class="empty-msg">No records found in ${tbl}.</div>`;
-            return;
-          }
-          box.innerHTML = data.map((row, i) => `
-            <div style="padding:6px 0; border-bottom:1px solid var(--border); word-break:break-word;">
-              <strong>#${i + 1} (${tbl})</strong> ${JSON.stringify(row)}
-            </div>
-          `).join('');
-          return;
-        }
+      const { data, error } = await db.from(tableName).select('*').order('id', { ascending: false }).limit(10);
+      if (error) {
+        box.innerHTML = `<div class="empty-msg" style="color:var(--danger);">${tableName}: ${error.message}</div>`;
+        return;
       }
-
-      const localRows = readLocalQueue(LOCAL_QUEUE_KEY);
-      if (localRows.length) {
-        box.innerHTML = `
-          <div style="color:var(--amber); margin-bottom:6px;">Local Draft Records (${localRows.length}):</div>
-          ${localRows.slice(0, 10).map((row, i) => `
-            <div style="padding:6px 0; border-bottom:1px solid var(--border); word-break:break-word;">
-              <strong>#${i + 1}</strong> ${row.employee_name || row.employee_id} (${row.employee_code || ''}) • ${row.working_hours || row.hour_no}h • ${row.total_qty || row.output_qty} pcs • Eff ${row.efficiency ?? 0}%
-            </div>
-          `).join('')}
-        `;
-      } else {
-        box.innerHTML = `<div class="empty-msg" style="color:var(--danger);">${tableName}: Table not found in Supabase schema cache.</div>`;
+      if (!data || !data.length) {
+        box.innerHTML = `<div class="empty-msg">No records found in ${tableName}.</div>`;
+        return;
       }
+      box.innerHTML = data.map((row, i) => `
+        <div style="padding:6px 0; border-bottom:1px solid var(--border); word-break:break-word;">
+          <strong>#${i + 1} (${tableName})</strong> ${JSON.stringify(row)}
+        </div>
+      `).join('');
     }
 
     async function renderMachineDashboard() {
