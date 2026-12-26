@@ -1,0 +1,1843 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Garments Skill Passport — Beacon Knit Wear Ltd. (Fac-02)</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --bg-glow: #172544;
+      --bg-grid: rgba(148, 163, 184, 0.06);
+      --card: rgba(23, 33, 56, 0.78);
+      --card-solid: #141e33;
+      --surface-2: rgba(11, 17, 32, 0.65);
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.15);
+      --blue: #3b82f6;
+      --amber: #f59e0b;
+      --danger: #ef4444;
+      --topbar-bg: rgba(11, 17, 32, 0.82);
+      --modal-bg: rgba(20, 30, 51, 0.96);
+    }
+
+    html[data-theme="light"] {
+      --bg: #eef2f7;
+      --bg-glow: #dbeafe;
+      --bg-grid: rgba(15, 23, 42, 0.07);
+      --card: rgba(255, 255, 255, 0.84);
+      --card-solid: #ffffff;
+      --surface-2: rgba(241, 245, 249, 0.92);
+      --border: rgba(15, 23, 42, 0.14);
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #059669;
+      --accent-soft: rgba(5, 150, 105, 0.14);
+      --blue: #2563eb;
+      --amber: #d97706;
+      --danger: #dc2626;
+      --topbar-bg: rgba(255, 255, 255, 0.86);
+      --modal-bg: rgba(255, 255, 255, 0.98);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at top, var(--bg-glow) 0%, var(--bg) 58%),
+        radial-gradient(var(--bg-grid) 1px, transparent 1px);
+      background-size: 100% 100%, 20px 20px;
+      color: var(--text);
+      min-height: 100vh;
+      padding: 0 0 40px;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--topbar-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      width: 100%;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .title-wrap h1 {
+      font-size: 18px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .badge-beta {
+      background: rgba(245, 158, 11, 0.18);
+      color: var(--amber);
+      font-size: 10.5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      border: 1px solid rgba(245, 158, 11, 0.35);
+    }
+
+    .subtitle { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .topbar-actions { display: flex; align-items: center; gap: 8px; }
+
+    .btn-icon {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(12px);
+      white-space: nowrap;
+    }
+
+    .btn-icon:active { transform: scale(0.97); }
+
+    .container {
+      width: 100%;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 14px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      min-width: 0;
+    }
+
+    .section-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .stats-grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+    .stat-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 8px;
+      text-align: center;
+    }
+    .stat-val { font-size: 21px; font-weight: 800; color: var(--accent); }
+    .stat-val.blue { color: var(--blue); }
+    .stat-val.amber { color: var(--amber); }
+    .stat-lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .search-row { display: flex; gap: 8px; }
+    input[type="text"], input[type="number"], input[type="date"], select {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 11px 12px;
+      border-radius: 12px;
+      font-size: 14px;
+      outline: none;
+    }
+    input:disabled, select:disabled {
+      opacity: 0.78;
+      background: rgba(148, 163, 184, 0.14);
+      cursor: not-allowed;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      padding: 11px 16px;
+      font-weight: 700;
+      font-size: 13.5px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .btn-secondary {
+      background: rgba(59, 130, 246, 0.16);
+      color: var(--blue);
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+      width: 100%;
+      white-space: nowrap;
+    }
+
+    .quick-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+
+    .emp-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+    .emp-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .emp-name { font-size: 14.5px; font-weight: 700; }
+    .emp-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .btn-sm {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      padding: 7px 10px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .empty-msg { text-align: center; color: var(--muted); font-size: 13px; padding: 14px 8px; }
+    .status-pill {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .status-pill.pending { background: rgba(148, 163, 184, 0.16); color: var(--muted); }
+    .pill-warn {
+      background: rgba(245, 158, 11, 0.16);
+      color: var(--amber);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .floor-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .filter-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+
+    .desk-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+    .desk-grid > * { min-width: 0; }
+    .desk-side { display: flex; flex-direction: column; gap: 14px; }
+
+    .table-wrap { width: 100%; overflow-x: auto; }
+    .matrix-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .matrix-table th,
+    .matrix-table td {
+      padding: 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+    .matrix-table th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; }
+    .matrix-row-btn { cursor: pointer; transition: background 0.15s ease; }
+    .matrix-row-btn:hover { background: rgba(148, 163, 184, 0.08); }
+
+    .floor-mini-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .floor-mini-card {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(10px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+      padding: 12px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet {
+      width: 100%;
+      max-width: 560px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--modal-bg);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 18px 16px 22px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .modal-header h2 { font-size: 16.5px; font-weight: 700; }
+    .close-x {
+      background: rgba(148, 163, 184, 0.18);
+      border: none;
+      color: var(--text);
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    .menu-stack { display: flex; flex-direction: column; gap: 9px; }
+    .menu-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 14px;
+      padding: 13px 14px;
+      text-align: left;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .menu-item:active { transform: scale(0.99); }
+    .menu-item-title { font-size: 14.5px; font-weight: 650; }
+    .menu-item-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+    .floor-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      padding: 13px 14px;
+      border-radius: 14px;
+      cursor: pointer;
+      color: var(--text);
+      width: 100%;
+      text-align: left;
+    }
+    .floor-item.active { border-color: var(--accent); background: var(--accent-soft); }
+
+    .skill-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .skill-row:last-child { border-bottom: none; }
+    .skill-left { min-width: 0; }
+    .skill-index { font-size: 13px; font-weight: 700; color: var(--text); line-height: 1.3; }
+    .skill-name { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+    .skill-right { text-align: right; flex-shrink: 0; }
+    .skill-score { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    .hidden { display: none !important; }
+    .form-group { margin-bottom: 10px; }
+    .form-group label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .form-row-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+
+    .notice-ok {
+      background: var(--accent-soft);
+      border: 1px solid rgba(16, 185, 129, 0.42);
+      color: var(--accent);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 10px 12px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+    }
+    .notice-err {
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: var(--danger);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 10px 12px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+    }
+    .action-btn-row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+    .record-box {
+      margin-top: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      max-height: 240px;
+      overflow-y: auto;
+      font-size: 12px;
+    }
+
+    .eff-banner {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      text-align: center;
+    }
+    .eff-banner-val { font-size: 18px; font-weight: 800; color: var(--accent); }
+    .eff-banner-lbl { font-size: 11px; color: var(--muted); }
+
+    .suggest-wrap { position: relative; }
+    .suggest-list {
+      position: relative;
+      margin-top: 6px;
+      background: var(--card-solid);
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+      max-height: 210px;
+      overflow-y: auto;
+      z-index: 80;
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
+    }
+    .suggest-item {
+      padding: 10px 12px;
+      cursor: pointer;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .suggest-item:last-child { border-bottom: none; }
+    .suggest-item:hover, .suggest-item:active { background: var(--accent-soft); }
+    .suggest-code { color: var(--accent); font-weight: 700; font-size: 12px; white-space: nowrap; }
+
+    .link-btn {
+      background: none;
+      border: none;
+      color: var(--blue);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    @media (min-width: 900px) {
+      .topbar-inner { padding: 14px 28px; }
+      .title-wrap h1 { font-size: 21px; }
+      .container { padding: 20px 28px; }
+      .card { padding: 16px 18px; }
+
+      .top-hero-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.2fr);
+        gap: 16px;
+        align-items: stretch;
+        margin-bottom: 16px;
+      }
+      .top-hero-grid .card { margin-bottom: 0; }
+
+      .desk-grid {
+        grid-template-columns: minmax(0, 1.6fr) minmax(340px, 1fr);
+        gap: 16px;
+        align-items: start;
+      }
+      .desk-grid .card { margin-bottom: 0; }
+
+      .floor-mini-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .modal-backdrop { align-items: center; }
+      .modal-sheet { max-width: 680px; }
+    }
+
+    @media (min-width: 1280px) {
+      .floor-mini-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="title-wrap">
+        <h1>Garments Skill Passport <span class="badge-beta">BETA • 1ST FLOOR LIVE</span></h1>
+        <div class="subtitle">Bea-Con Knit Wear Ltd. (Fac-02) • 5 Floors (Lines 01–60)</div>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn-icon" id="themeToggleBtn" onclick="toggleTheme()" title="Toggle Light / Dark Mode">☀️ Light</button>
+        <button class="btn-icon" onclick="openModal('actionsModal')">☰ Menu</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="errorBox" class="card hidden" style="border-color: rgba(239,68,68,0.45); color: var(--danger); font-size: 13px;"></div>
+
+    <div class="top-hero-grid">
+      <div class="card">
+        <div class="section-label">
+          <span>Factory Total (All 5 Floors)</span>
+          <span class="status-pill" id="loadStatus">Connecting...</span>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-val">60</div>
+            <div class="stat-lbl">Total Lines</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val blue" id="fac-emps">--</div>
+            <div class="stat-lbl">Loaded Emps</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="fac-skills">--</div>
+            <div class="stat-lbl">Skill Records</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
+        <div>
+          <div class="section-label">
+            <span>Search Worker Skill Passport (Lines 01–60)</span>
+          </div>
+          <div class="search-row">
+            <input type="text" id="globalSearchInput" placeholder="Search by Name or Employee ID..." oninput="handleGlobalSearch()" />
+            <button class="btn-primary" onclick="handleGlobalSearch()">Search</button>
+          </div>
+          <div id="globalSearchResults" class="emp-list hidden"></div>
+        </div>
+
+        <div class="quick-grid">
+          <button class="btn-secondary" onclick="openModal('floorModal')">🏢 Floors</button>
+          <button class="btn-secondary" style="background: var(--accent-soft); color:var(--accent); border-color:rgba(16,185,129,0.35);" onclick="openFeatureModal('hourlyIndividual')">⏱️ Hourly Entry</button>
+          <button class="btn-secondary" onclick="openFeatureModal('periodReport')">📊 Report & Export</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="floorView" class="card hidden">
+      <div class="floor-banner">
+        <div>
+          <div style="font-size: 16px; font-weight: 700;" id="floorTitle">1st Floor (Lines 01–13)</div>
+          <div style="font-size: 12px; color: var(--muted);" id="floorSub">Active Pilot • Line-wise filtering ready</div>
+        </div>
+        <button class="btn-sm" style="background: var(--surface-2); color: var(--text); border-color: var(--border);" onclick="closeFloorView()">Hide</button>
+      </div>
+
+      <div id="floorStatsWrap">
+        <div class="stats-grid" style="margin-bottom: 12px;">
+          <div class="stat-box">
+            <div class="stat-val" id="fl-lines">--</div>
+            <div class="stat-lbl">Active Lines</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val blue" id="fl-emps">--</div>
+            <div class="stat-lbl">Employees</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-val" id="fl-skills">--</div>
+            <div class="stat-lbl">Skill Records</div>
+          </div>
+        </div>
+
+        <div class="filter-row">
+          <input type="text" id="floorSearchInput" placeholder="Search in floor..." oninput="filterFloorData()" />
+          <select id="lineFilter" onchange="filterFloorData()">
+            <option value="all">All Lines (01–13)</option>
+          </select>
+        </div>
+
+        <div id="floorEmployeeList" class="emp-list"></div>
+      </div>
+
+      <div id="floorPendingWrap" class="hidden">
+        <div class="empty-msg">
+          এই ফ্লোরের ডেটা এখনো Supabase-এ যুক্ত করা হয়নি। ডেটা আপডেট করলেই 1st Floor-এর মতো একই ড্যাশবোর্ড এখানে চালু হয়ে যাবে।
+        </div>
+      </div>
+    </div>
+
+    <section class="desk-grid" id="deskDashboard">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap;">
+          <div>
+            <div class="section-label" style="margin-bottom:2px;">Machine / Process Manpower</div>
+            <div style="font-size:12px; color:var(--muted);">Multi-skill operators are counted in every capable process</div>
+          </div>
+          <select id="matrixLevelFilter" onchange="renderMachineDashboard()" style="width:auto; min-width:130px; padding:7px 10px; font-size:12.5px;">
+            <option value="0">All Levels</option>
+            <option value="3">Level 3+</option>
+            <option value="4">Level 4+</option>
+            <option value="5">Level 5 Only</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table class="matrix-table">
+            <thead>
+              <tr>
+                <th>Process / Machine</th>
+                <th>Capable Ops</th>
+                <th>Avg Eff.</th>
+                <th>L4–L5</th>
+              </tr>
+            </thead>
+            <tbody id="machineMatrixBody">
+              <tr><td colspan="4" style="color:var(--muted);">Loading matrix...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="desk-side">
+        <div class="card">
+          <div class="section-label">5-Floor Snapshot (Lines 01–60)</div>
+          <div class="floor-mini-grid" id="floorSnapshotGrid"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-label">Shortage Watch (Low L4–L5)</div>
+          <div id="shortageList" style="font-size:13px; color:var(--muted);">Loading...</div>
+        </div>
+
+        <div class="card">
+          <div class="section-label">Multi-Skill Champions (3+ Processes)</div>
+          <div id="championList" style="font-size:13px; color:var(--muted);">Loading...</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="floorModal" onclick="backdropClose(event, 'floorModal')">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2>Select Floor</h2>
+        <button class="close-x" onclick="closeModal('floorModal')">×</button>
+      </div>
+      <div class="menu-stack" id="floorList"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="actionsModal" onclick="backdropClose(event, 'actionsModal')">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2>IE Dashboard Actions (1st Floor Live)</h2>
+        <button class="close-x" onclick="closeModal('actionsModal')">×</button>
+      </div>
+      <div class="menu-stack">
+        <button class="menu-item" onclick="closeModal('actionsModal'); document.getElementById('globalSearchInput').focus();">
+          <div class="menu-item-title">1. Search Worker Skill Passport</div>
+          <div class="menu-item-sub">Find any worker across Lines 01–60 instantly</div>
+        </button>
+        <button class="menu-item" onclick="openFeatureModal('hourlyIndividual')">
+          <div class="menu-item-title">2. Hourly Production Entry (Auto-Line Lock + SMV + Eff.)</div>
+          <div class="menu-item-sub">ID দিলে Line অটো লক, Process দিলে SMV অটো, Hours & Total বসালে Efficiency</div>
+        </button>
+        <button class="menu-item" onclick="openFeatureModal('periodReport')">
+          <div class="menu-item-title">3. Weekly / Monthly Operator Report & Export</div>
+          <div class="menu-item-sub">Date range দিয়ে Total বের করুন এবং Excel (.xlsx) বা PDF এক্সপোর্ট করুন</div>
+        </button>
+        <button class="menu-item" onclick="openFeatureModal('switchAssignment')">
+          <div class="menu-item-title">4. Switch Daily Assignment (Live)</div>
+          <div class="menu-item-sub">Update/insert operator assignment in Supabase & check records</div>
+        </button>
+        <button class="menu-item" onclick="openFeatureModal('hourlyProd')">
+          <div class="menu-item-title">5. Add Hourly Line Production (Live)</div>
+          <div class="menu-item-sub">Submit hourly line output against target & check log</div>
+        </button>
+        <button class="menu-item" onclick="openFeatureModal('skillEval')">
+          <div class="menu-item-title">6. Add Skill Evaluation (1–5) (Live)</div>
+          <div class="menu-item-sub">Save skill rating/efficiency & auto-refresh matrix</div>
+        </button>
+        <button class="menu-item" onclick="openFeatureModal('lineEff')">
+          <div class="menu-item-title">7. Line Efficiency & Target Snapshot</div>
+          <div class="menu-item-sub">Check live line counts & recent hourly line records</div>
+        </button>
+        <button class="menu-item" onclick="openFeatureModal('skillMatrix')">
+          <div class="menu-item-title">8. Multi-Skill Matrix & Record Audit</div>
+          <div class="menu-item-sub">Inspect process coverage & recent skill evaluations</div>
+        </button>
+        <button class="menu-item" onclick="closeModal('actionsModal'); selectFloor('1st');">
+          <div class="menu-item-title">9. View All Employees (1st Floor)</div>
+          <div class="menu-item-sub">Browse employees by floor & line filter</div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="passportModal" onclick="backdropClose(event, 'passportModal')">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 id="ppName">Worker Skill Passport</h2>
+        <button class="close-x" onclick="closeModal('passportModal')">×</button>
+      </div>
+      <div id="ppMeta" style="font-size: 13px; color: var(--muted); margin-bottom: 12px;"></div>
+      <div id="ppSkills"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="featureModal" onclick="backdropClose(event, 'featureModal')">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 id="featTitle">Feature</h2>
+        <button class="close-x" onclick="closeModal('featureModal')">×</button>
+      </div>
+      <div id="featBody"></div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://okrprjmyagfcuznpahlm.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_vbzVxUxz_1aI_ciITmwOZg_-dU7oWGg';
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const THEME_KEY = 'beacon_theme_mode_v1';
+    function applyTheme(mode) {
+      const theme = mode === 'light' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', theme);
+      try { localStorage.setItem(THEME_KEY, theme); } catch {}
+      const btn = document.getElementById('themeToggleBtn');
+      if (btn) btn.textContent = theme === 'dark' ? '☀️ Light' : '🌙 Dark';
+    }
+    function toggleTheme() {
+      const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+      applyTheme(cur === 'dark' ? 'light' : 'dark');
+    }
+    applyTheme((() => { try { return localStorage.getItem(THEME_KEY) || 'dark'; } catch { return 'dark'; } })());
+
+    const FLOORS = [
+      { id: '1st', name: '1st Floor (01–13)', range: 'Lines 01–13', active: true },
+      { id: '2nd', name: '2nd Floor (14–26)', range: 'Lines 14–26', active: false },
+      { id: '3rd', name: '3rd Floor (27–39)', range: 'Lines 27–39', active: false },
+      { id: '4th', name: '4th Floor (40–52)', range: 'Lines 40–52', active: false },
+      { id: '7th', name: '7th Floor (53–60)', range: 'Lines 53–60', active: false },
+    ];
+
+    const FLOOR_META = [
+      { name: '1st Floor', lines: '01–13', min: 1, max: 13 },
+      { name: '2nd Floor', lines: '14–26', min: 14, max: 26 },
+      { name: '3rd Floor', lines: '27–39', min: 27, max: 39 },
+      { name: '4th Floor', lines: '40–52', min: 40, max: 52 },
+      { name: 'Unit-5 (7th)', lines: '53–60', min: 53, max: 60 }
+    ];
+
+    const HOURLY_IND_TABLES = [
+      'hourly_individual_production',
+      'hourly_production',
+      'individual_hourly_production',
+      'hourly_logs'
+    ];
+    const LOCAL_QUEUE_KEY = 'beacon_local_hourly_ind_v1';
+    let resolvedHourlyIndTable = null;
+
+    let allLines = [];
+    let allEmployees = [];
+    let allProcesses = [];
+    let empLinesMap = new Map();
+    let empLatestLineMap = new Map();
+    let processMap = new Map();
+    let processObjMap = new Map();
+    let lineMetaMap = new Map();
+    let defaultFactoryId = null;
+    let defaultFloorId = null;
+    let totalSkillCount = 0;
+    let activeFloorId = null;
+    let lastReportState = null;
+
+    function todayISO() {
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function shiftDateISO(days) {
+      const d = new Date();
+      d.setDate(d.getDate() + Number(days || 0));
+      return d.toISOString().slice(0, 10);
+    }
+
+    function findEmployeeByCodeOrId(input) {
+      const raw = String(input || '').trim();
+      const q = raw.toLowerCase();
+      if (!q) return null;
+      const codeMatch = raw.match(/(\d{3,})/);
+      const codePart = codeMatch ? codeMatch[1] : q;
+      return allEmployees.find(e =>
+        String(e.employee_code || '').toLowerCase() === q ||
+        String(e.employee_code || '').toLowerCase() === codePart.toLowerCase() ||
+        String(e.id || '').toLowerCase() === q ||
+        String(e.full_name || '').toLowerCase() === q
+      ) || null;
+    }
+
+    function resolveLineId(input) {
+      const q = String(input || '').trim().toLowerCase();
+      if (!q) return null;
+      const found = allLines.find(l =>
+        String(l.id || '').toLowerCase() === q ||
+        String(l.line_name || l.name || '').toLowerCase() === q ||
+        String(l.line_name || l.name || '').toLowerCase().includes(q)
+      );
+      return found ? found.id : input;
+    }
+
+    function extractSmv(proc) {
+      if (!proc) return 0;
+      const candidates = [
+        proc.smv, proc.sam, proc.smv_min, proc.standard_smv,
+        proc.cycle_time, proc.standard_minute_value
+      ];
+      for (const v of candidates) {
+        const n = Number(v);
+        if (!Number.isNaN(n) && n > 0) return n;
+      }
+      return 0;
+    }
+
+    function empSuggestInputHtml(inputId, listId, placeholder = 'নাম বা Employee ID লিখুন...', onPickFn = '') {
+      return `
+        <div class="suggest-wrap">
+          <input type="text" id="${inputId}" autocomplete="off" inputmode="search" placeholder="${placeholder}"
+            oninput="renderEmpSuggestions('${inputId}', '${listId}', '${onPickFn}')"
+            onfocus="renderEmpSuggestions('${inputId}', '${listId}', '${onPickFn}')" />
+          <div id="${listId}" class="suggest-list hidden"></div>
+        </div>
+      `;
+    }
+
+    function renderEmpSuggestions(inputId, listId, onPickFn = '') {
+      const input = document.getElementById(inputId);
+      const list = document.getElementById(listId);
+      if (!input || !list) return;
+
+      if (!allEmployees.length) {
+        list.innerHTML = '<div class="empty-msg">Employee তালিকা এখনো লোড হয়নি</div>';
+        list.classList.remove('hidden');
+        return;
+      }
+
+      const q = input.value.trim().toLowerCase();
+      const matches = allEmployees.filter(e => {
+        if (!q) return true;
+        const name = String(e.full_name || '').toLowerCase();
+        const code = String(e.employee_code || '').toLowerCase();
+        return name.includes(q) || code.includes(q);
+      }).slice(0, 8);
+
+      if (!matches.length) {
+        list.innerHTML = '<div class="empty-msg">No matching employee</div>';
+        list.classList.remove('hidden');
+        return;
+      }
+
+      list.innerHTML = matches.map(e => {
+        const code = String(e.employee_code || e.id || '');
+        const name = String(e.full_name || 'Unknown');
+        const label = `${name} (${code})`.replace(/'/g, "\\'");
+        return `
+          <div class="suggest-item"
+            onmousedown="event.preventDefault(); pickEmpSuggestion('${inputId}', '${listId}', '${code.replace(/'/g, "\\'")}', '${label}', '${onPickFn}')"
+            onclick="pickEmpSuggestion('${inputId}', '${listId}', '${code.replace(/'/g, "\\'")}', '${label}', '${onPickFn}')">
+            <span>${name}</span>
+            <span class="suggest-code">${code}</span>
+          </div>
+        `;
+      }).join('');
+      list.classList.remove('hidden');
+    }
+
+    function pickEmpSuggestion(inputId, listId, code, label, onPickFn = '') {
+      const input = document.getElementById(inputId);
+      const list = document.getElementById(listId);
+      if (input) {
+        input.value = code;
+        input.title = label || code;
+      }
+      if (list) list.classList.add('hidden');
+      if (onPickFn === 'autoLockLineForHourly') autoLockLineForHourly();
+    }
+
+    function readLocalQueue(key) {
+      try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; }
+    }
+    function writeLocalQueue(key, rows) {
+      try { localStorage.setItem(key, JSON.stringify(rows.slice(0, 200))); } catch {}
+    }
+
+    function setFeedback(type, msg) {
+      const el = document.getElementById('featFeedback');
+      if (!el) return;
+      el.className = type === 'ok' ? 'notice-ok' : 'notice-err';
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    async function init() {
+      renderFloorModalList();
+      try {
+        const [linesRes, empRes, skillCountRes, procRes, assignSampleRes] = await Promise.all([
+          db.from('lines').select('*'),
+          db.from('employees').select('*').limit(5000),
+          db.from('employee_skills').select('id', { count: 'exact', head: true }),
+          db.from('processes').select('*').limit(2000),
+          db.from('daily_assignments').select('factory_id, floor_id').limit(5)
+        ]);
+
+        if (linesRes.error) throw linesRes.error;
+        if (empRes.error) throw empRes.error;
+
+        allProcesses = procRes.data || [];
+        processMap = new Map();
+        processObjMap = new Map();
+        allProcesses.forEach(p => {
+          const smv = extractSmv(p);
+          const baseLabel = p.process_name || p.name || p.title || p.operation_name || p.id;
+          const label = smv > 0 ? `${baseLabel} (SMV: ${smv})` : String(baseLabel);
+          processMap.set(String(p.id), baseLabel);
+          processObjMap.set(String(p.id), { ...p, _label: label, _smv: smv });
+        });
+
+        allLines = (linesRes.data || []).sort((a, b) =>
+          (a.line_name || a.name || '').localeCompare(b.line_name || b.name || '', undefined, { numeric: true, sensitivity: 'base' })
+        );
+        lineMetaMap = new Map();
+        allLines.forEach(l => lineMetaMap.set(String(l.id), l));
+
+        const sampleAssign = (assignSampleRes.data || []).find(r => r.factory_id || r.floor_id) || {};
+        defaultFactoryId = allLines[0]?.factory_id || sampleAssign.factory_id || null;
+        defaultFloorId = allLines[0]?.floor_id || sampleAssign.floor_id || null;
+
+        allEmployees = empRes.data || [];
+        totalSkillCount = skillCountRes.count ?? 0;
+
+        await refreshAssignmentsMap();
+
+        document.getElementById('fac-emps').textContent = allEmployees.length;
+        document.getElementById('fac-skills').textContent = totalSkillCount;
+        document.getElementById('loadStatus').textContent = 'Live';
+
+        const lineSelect = document.getElementById('lineFilter');
+        lineSelect.innerHTML = '<option value="all">All Lines (01–13)</option>';
+        allLines.forEach(line => {
+          const opt = document.createElement('option');
+          opt.value = line.id;
+          opt.textContent = line.line_name || line.name || `Line ${line.id}`;
+          lineSelect.appendChild(opt);
+        });
+
+        document.getElementById('fl-lines').textContent = allLines.length;
+        document.getElementById('fl-emps').textContent = allEmployees.length;
+        document.getElementById('fl-skills').textContent = totalSkillCount;
+
+        await renderMachineDashboard();
+      } catch (err) {
+        document.getElementById('loadStatus').textContent = 'Error';
+        const box = document.getElementById('errorBox');
+        box.classList.remove('hidden');
+        box.textContent = 'Error loading data: ' + (err.message || err);
+      }
+    }
+
+    async function refreshAssignmentsMap() {
+      const { data: assignRows, error: assignErr } = await db
+        .from('daily_assignments')
+        .select('employee_id, line_id, assignment_date')
+        .order('assignment_date', { ascending: false })
+        .limit(5000);
+
+      if (assignErr) {
+        console.warn('daily_assignments warning:', assignErr.message);
+        return;
+      }
+      empLinesMap = new Map();
+      empLatestLineMap = new Map();
+      (assignRows || []).forEach(r => {
+        if (!r.employee_id || !r.line_id) return;
+        const empKey = String(r.employee_id);
+        if (!empLinesMap.has(empKey)) empLinesMap.set(empKey, new Set());
+        empLinesMap.get(empKey).add(String(r.line_id));
+        if (!empLatestLineMap.has(empKey)) empLatestLineMap.set(empKey, String(r.line_id));
+      });
+    }
+
+    function renderFloorModalList() {
+      const container = document.getElementById('floorList');
+      container.innerHTML = FLOORS.map(f => `
+        <button class="floor-item ${activeFloorId === f.id ? 'active' : ''}" onclick="selectFloor('${f.id}')">
+          <div>
+            <div class="menu-item-title">${f.name}</div>
+            <div class="menu-item-sub">${f.active ? '1st Floor Pilot • Live Data' : 'Data will be added later'}</div>
+          </div>
+          <span class="status-pill ${f.active ? '' : 'pending'}">${f.active ? 'Live' : 'Pending'}</span>
+        </button>
+      `).join('');
+    }
+
+    function selectFloor(floorId) {
+      activeFloorId = floorId;
+      closeModal('floorModal');
+      renderFloorModalList();
+
+      const floor = FLOORS.find(f => f.id === floorId);
+      document.getElementById('floorView').classList.remove('hidden');
+      document.getElementById('floorTitle').textContent = floor.name;
+
+      if (floor.active) {
+        document.getElementById('floorSub').textContent = 'Active Pilot • Line-wise filtering ready';
+        document.getElementById('floorStatsWrap').classList.remove('hidden');
+        document.getElementById('floorPendingWrap').classList.add('hidden');
+        filterFloorData();
+      } else {
+        document.getElementById('floorSub').textContent = 'Pending Data Upload';
+        document.getElementById('floorStatsWrap').classList.add('hidden');
+        document.getElementById('floorPendingWrap').classList.remove('hidden');
+      }
+      document.getElementById('floorView').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function closeFloorView() {
+      document.getElementById('floorView').classList.add('hidden');
+    }
+
+    function handleGlobalSearch() {
+      const q = document.getElementById('globalSearchInput').value.trim().toLowerCase();
+      const box = document.getElementById('globalSearchResults');
+      if (!q) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      const matches = allEmployees.filter(emp =>
+        (emp.full_name || '').toLowerCase().includes(q) ||
+        String(emp.employee_code || '').toLowerCase().includes(q)
+      ).slice(0, 20);
+
+      box.classList.remove('hidden');
+      if (!matches.length) {
+        box.innerHTML = '<div class="empty-msg">No matching worker found.</div>';
+        return;
+      }
+      box.innerHTML = matches.map(emp => empCardHtml(emp)).join('');
+    }
+
+    function filterFloorData() {
+      const query = (document.getElementById('floorSearchInput').value || '').toLowerCase();
+      const lineId = document.getElementById('lineFilter').value;
+
+      const filtered = allEmployees.filter(emp => {
+        const matchesSearch =
+          (emp.full_name || '').toLowerCase().includes(query) ||
+          String(emp.employee_code || '').toLowerCase().includes(query);
+        const matchesLine =
+          lineId === 'all' || Boolean(empLinesMap.get(String(emp.id))?.has(String(lineId)));
+        return matchesSearch && matchesLine;
+      });
+
+      const list = document.getElementById('floorEmployeeList');
+      if (!filtered.length) {
+        list.innerHTML = '<div class="empty-msg">No matching employees found.</div>';
+        return;
+      }
+      list.innerHTML = filtered.slice(0, 60).map(emp => empCardHtml(emp)).join('') +
+        (filtered.length > 60 ? `<div class="empty-msg">Showing 60 of ${filtered.length} employees. Use search to narrow down.</div>` : '');
+    }
+
+    function empCardHtml(emp) {
+      const nameSafe = (emp.full_name || 'Unknown').replace(/'/g, "\\'");
+      const codeSafe = String(emp.employee_code || 'N/A').replace(/'/g, "\\'");
+      return `
+        <div class="emp-card">
+          <div>
+            <div class="emp-name">${emp.full_name || 'Unknown'}</div>
+            <div class="emp-meta">ID: ${emp.employee_code || 'N/A'}</div>
+          </div>
+          <button class="btn-sm" onclick="openPassport('${emp.id}', '${nameSafe}', '${codeSafe}')">View Skills</button>
+        </div>
+      `;
+    }
+
+    async function openPassport(empId, name, code) {
+      document.getElementById('ppName').textContent = name;
+      document.getElementById('ppMeta').textContent = `Employee ID: ${code}`;
+      document.getElementById('ppSkills').innerHTML = '<div class="empty-msg">Loading skills...</div>';
+      openModal('passportModal');
+
+      const { data, error } = await db
+        .from('employee_skills')
+        .select('*')
+        .eq('employee_id', empId);
+
+      if (error || !data || !data.length) {
+        document.getElementById('ppSkills').innerHTML = '<div class="empty-msg">No skill records found for this worker.</div>';
+        return;
+      }
+      document.getElementById('ppSkills').innerHTML = data.map((s, idx) => {
+        const pid = String(s.process_id || '');
+        const pName = processMap.get(pid) || s.process_name || `Process ID: ${pid || 'N/A'}`;
+        const lvl = s.skill_level ?? s.rating ?? '—';
+        const rawScore = s.skill_score ?? s.score ?? s.skill_score_pct ?? s.points ?? s.rating_score;
+        let effHtml = '';
+        if (rawScore !== undefined && rawScore !== null && rawScore !== '') {
+          const num = Number(rawScore);
+          const effText = Number.isNaN(num)
+            ? `${rawScore}`
+            : `${num <= 1 ? +(num * 100).toFixed(1) : +num.toFixed(1)}%`;
+          effHtml = `<div class="skill-score">Efficiency: ${effText}</div>`;
+        }
+
+        return `
+          <div class="skill-row">
+            <div class="skill-left">
+              <div class="skill-index">Skill #${idx + 1}</div>
+              <div class="skill-name">${pName}</div>
+            </div>
+            <div class="skill-right">
+              <span class="status-pill">Level ${lvl}</span>
+              ${effHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function lineOptionsHtml() {
+      return allLines.map(l => {
+        const label = l.line_name || l.name || `Line ${l.id}`;
+        return `<option value="${l.id}">${label}</option>`;
+      }).join('');
+    }
+
+    function processOptionsHtml() {
+      return allProcesses.map(p => {
+        const info = processObjMap.get(String(p.id));
+        return `<option value="${p.id}">${info ? info._label : (p.process_name || p.name || p.id)}</option>`;
+      }).join('');
+    }
+
+    function openFeatureModal(key) {
+      closeModal('actionsModal');
+      const title = document.getElementById('featTitle');
+      const body = document.getElementById('featBody');
+
+      if (key === 'hourlyIndividual') {
+        title.textContent = 'Hourly Production Entry (Auto Line + SMV + Eff.)';
+        body.innerHTML = `
+          <div id="featFeedback" class="hidden"></div>
+          <div class="form-group">
+            <label><span>Employee ID / Name</span><span id="hiEmpInfo" style="color:var(--accent);font-weight:600;"></span></label>
+            ${empSuggestInputHtml('hiEmpCode', 'hiEmpSuggest', 'ID বা নাম লিখুন (যেমন: 40110001)...', 'autoLockLineForHourly')}
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label>
+                <span>Line (Auto-Locked)</span>
+                <button type="button" class="link-btn" id="hiUnlockBtn" onclick="toggleHourlyLineLock()">Unlock</button>
+              </label>
+              <select id="hiLineId" disabled>${lineOptionsHtml()}</select>
+            </div>
+            <div class="form-group">
+              <label><span>Date</span></label>
+              <input type="date" id="hiDate" value="${todayISO()}" />
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label><span>Process (All Processes)</span></label>
+              <select id="hiProcId" onchange="onHourlyProcessChange()">${processOptionsHtml()}</select>
+            </div>
+            <div class="form-group">
+              <label><span>SMV (Auto)</span></label>
+              <input type="number" step="0.001" id="hiSmv" readonly placeholder="0.000" />
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label><span>কয় ঘণ্টার প্রোডাকশন (Hours)</span></label>
+              <input type="number" step="0.5" min="0.5" max="15" id="hiHours" value="8" oninput="previewHourlyEfficiency()" />
+            </div>
+            <div class="form-group">
+              <label><span>টোটাল প্রোডাকশন (Total Pcs)</span></label>
+              <input type="number" min="1" id="hiTotalQty" placeholder="e.g. 460" oninput="previewHourlyEfficiency()" />
+            </div>
+          </div>
+          <div class="eff-banner" id="hiEffPreview">
+            <div><div class="eff-banner-val" id="hiTargetVal">0</div><div class="eff-banner-lbl">Target Pcs</div></div>
+            <div><div class="eff-banner-val" id="hiEffVal">0%</div><div class="eff-banner-lbl">Efficiency</div></div>
+            <div><div class="eff-banner-val" id="hiEarnMinVal">0</div><div class="eff-banner-lbl">Earned Min</div></div>
+          </div>
+          <div class="action-btn-row">
+            <button class="btn-primary" style="flex:1;" onclick="submitHourlyIndividual()">Save & Show Efficiency</button>
+            <button class="btn-secondary" style="width:auto;" onclick="loadRecentRecords('hourly_individual_production')">Check Records</button>
+          </div>
+          <div id="featRecords" class="record-box hidden"></div>
+        `;
+        setTimeout(() => {
+          const inp = document.getElementById('hiEmpCode');
+          if (inp) {
+            inp.addEventListener('change', autoLockLineForHourly);
+            inp.addEventListener('blur', autoLockLineForHourly);
+          }
+          onHourlyProcessChange();
+        }, 0);
+      } else if (key === 'periodReport') {
+        title.textContent = 'Weekly / Monthly Operator Report & Export';
+        body.innerHTML = `
+          <div id="featFeedback" class="hidden"></div>
+          <div class="form-group">
+            <label><span>Operator ID / Name (ফাঁকা রাখলে All Operators)</span></label>
+            ${empSuggestInputHtml('rpEmpCode', 'rpEmpSuggest', 'ID বা নাম লিখুন (All এর জন্য ফাঁকা রাখুন)')}
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label><span>From Date</span></label>
+              <input type="date" id="rpFrom" value="${shiftDateISO(-30)}" />
+            </div>
+            <div class="form-group">
+              <label><span>To Date</span></label>
+              <input type="date" id="rpTo" value="${todayISO()}" />
+            </div>
+          </div>
+          <div class="action-btn-row" style="margin-top:0;margin-bottom:10px;">
+            <button type="button" class="btn-sm" onclick="setReportRange('weekly')">Last 7 Days (Weekly)</button>
+            <button type="button" class="btn-sm" onclick="setReportRange('monthly')">This Month (Monthly)</button>
+          </div>
+          <div class="action-btn-row">
+            <button class="btn-primary" style="flex:1;" onclick="runPeriodReport()">Generate Total Data</button>
+            <button class="btn-secondary" style="width:auto;" onclick="exportReportExcel()">📊 Excel</button>
+            <button class="btn-secondary" style="width:auto;" onclick="exportReportPDF()">📄 PDF</button>
+          </div>
+          <div id="rpSummary" class="stats-grid-4 hidden" style="margin-top:12px;"></div>
+          <div id="rpTableWrap" class="record-box hidden" style="max-height:300px;"></div>
+        `;
+      } else if (key === 'switchAssignment') {
+        title.textContent = 'Switch Daily Assignment (1st Floor Live)';
+        body.innerHTML = `
+          <div id="featFeedback" class="hidden"></div>
+          <div class="form-group"><label>Employee Name or ID</label>${empSuggestInputHtml('asEmpCode', 'asEmpSuggest')}</div>
+          <div class="form-group"><label>Target Line (1st Floor)</label><select id="asLineId">${lineOptionsHtml()}</select></div>
+          <div class="form-group"><label>Assignment Date</label><input type="date" id="asDate" value="${todayISO()}" /></div>
+          <div class="action-btn-row">
+            <button class="btn-primary" style="flex:1;" onclick="submitAssignment()">Submit Assignment</button>
+            <button class="btn-secondary" style="width:auto;" onclick="loadRecentRecords('daily_assignments')">Check Records</button>
+          </div>
+          <div id="featRecords" class="record-box hidden"></div>
+        `;
+      } else if (key === 'hourlyProd') {
+        title.textContent = 'Add Hourly Line Production (Live)';
+        body.innerHTML = `
+          <div id="featFeedback" class="hidden"></div>
+          <div class="form-group"><label>Line</label><select id="hlLineId">${lineOptionsHtml()}</select></div>
+          <div class="form-group"><label>Hour Slot (1–15)</label><input type="number" id="hlHour" min="1" max="15" value="1" /></div>
+          <div class="form-group"><label>Hourly Target (Pcs)</label><input type="number" id="hlTarget" placeholder="e.g. 160" /></div>
+          <div class="form-group"><label>Hourly Output (Pcs)</label><input type="number" id="hlQty" placeholder="e.g. 145" /></div>
+          <div class="action-btn-row">
+            <button class="btn-primary" style="flex:1;" onclick="submitHourlyLine()">Submit Line Log</button>
+            <button class="btn-secondary" style="width:auto;" onclick="loadRecentRecords('hourly_line_production')">Check Records</button>
+          </div>
+          <div id="featRecords" class="record-box hidden"></div>
+        `;
+      } else if (key === 'skillEval') {
+        title.textContent = 'Add Skill Evaluation (1–5) (Live)';
+        body.innerHTML = `
+          <div id="featFeedback" class="hidden"></div>
+          <div class="form-group"><label>Employee Name or ID</label>${empSuggestInputHtml('skEmpCode', 'skEmpSuggest')}</div>
+          <div class="form-group"><label>Process</label><select id="skProcId">${processOptionsHtml()}</select></div>
+          <div class="form-group"><label>Skill Level (1–5)</label><select id="skLevel"><option value="5">5 - Expert</option><option value="4">4 - Good</option><option value="3">3 - Average</option><option value="2">2 - Beginner</option><option value="1">1 - Trainee</option></select></div>
+          <div class="form-group"><label>Efficiency % (Optional)</label><input type="number" id="skEff" min="0" max="150" placeholder="e.g. 85" /></div>
+          <div class="action-btn-row">
+            <button class="btn-primary" style="flex:1;" onclick="submitSkillEval()">Submit Rating</button>
+            <button class="btn-secondary" style="width:auto;" onclick="loadRecentRecords('employee_skills')">Check Records</button>
+          </div>
+          <div id="featRecords" class="record-box hidden"></div>
+        `;
+      } else if (key === 'lineEff') {
+        title.textContent = 'Line Efficiency & Target Snapshot';
+        body.innerHTML = `
+          <div class="skill-row"><span>1st Floor Active Lines</span><span class="status-pill">${allLines.length}</span></div>
+          <div class="skill-row"><span>Loaded Employees</span><span class="status-pill">${allEmployees.length}</span></div>
+          <div class="action-btn-row">
+            <button class="btn-secondary" onclick="loadRecentRecords('hourly_line_production')">Check Line Logs</button>
+          </div>
+          <div id="featRecords" class="record-box hidden"></div>
+        `;
+      } else if (key === 'skillMatrix') {
+        title.textContent = 'Multi-Skill Matrix & Record Audit';
+        body.innerHTML = `
+          <div class="skill-row"><span>Total Skill Records</span><span class="status-pill">${totalSkillCount}</span></div>
+          <div class="skill-row"><span>Processes Mapped</span><span class="status-pill">${allProcesses.length}</span></div>
+          <div class="action-btn-row">
+            <button class="btn-secondary" onclick="loadRecentRecords('employee_skills')">Check Recent Skills</button>
+          </div>
+          <div id="featRecords" class="record-box hidden"></div>
+        `;
+      }
+      openModal('featureModal');
+    }
+
+    function toggleHourlyLineLock() {
+      const sel = document.getElementById('hiLineId');
+      const btn = document.getElementById('hiUnlockBtn');
+      if (!sel || !btn) return;
+      sel.disabled = !sel.disabled;
+      btn.textContent = sel.disabled ? 'Unlock' : 'Lock';
+    }
+
+    function autoLockLineForHourly() {
+      const inp = document.getElementById('hiEmpCode');
+      const sel = document.getElementById('hiLineId');
+      const info = document.getElementById('hiEmpInfo');
+      const btn = document.getElementById('hiUnlockBtn');
+      if (!inp || !sel) return;
+
+      const emp = findEmployeeByCodeOrId(inp.value);
+      if (!emp) {
+        if (info) info.textContent = '';
+        return;
+      }
+
+      const mappedLineId =
+        empLatestLineMap.get(String(emp.id)) ||
+        emp.line_id ||
+        emp.assigned_line_id ||
+        null;
+
+      if (mappedLineId && lineMetaMap.has(String(mappedLineId))) {
+        sel.value = String(mappedLineId);
+        sel.disabled = true;
+        if (btn) btn.textContent = 'Unlock';
+        const lObj = lineMetaMap.get(String(mappedLineId));
+        if (info) info.textContent = `${emp.full_name} • Locked: ${lObj.line_name || lObj.name || mappedLineId}`;
+      } else {
+        sel.disabled = false;
+        if (btn) btn.textContent = 'Lock';
+        if (info) info.textContent = `${emp.full_name} • Line not mapped (select manually)`;
+      }
+    }
+
+    function onHourlyProcessChange() {
+      const procId = document.getElementById('hiProcId')?.value;
+      const smvInput = document.getElementById('hiSmv');
+      const pObj = processObjMap.get(String(procId || ''));
+      if (smvInput) smvInput.value = pObj && pObj._smv > 0 ? pObj._smv : '';
+      previewHourlyEfficiency();
+    }
+
+    function previewHourlyEfficiency() {
+      const smv = Number(document.getElementById('hiSmv')?.value || 0);
+      const hours = Number(document.getElementById('hiHours')?.value || 0);
+      const totalQty = Number(document.getElementById('hiTotalQty')?.value || 0);
+
+      const targetEl = document.getElementById('hiTargetVal');
+      const effEl = document.getElementById('hiEffVal');
+      const earnEl = document.getElementById('hiEarnMinVal');
+
+      if (!smv || !hours) {
+        if (targetEl) targetEl.textContent = '0';
+        if (effEl) effEl.textContent = '0%';
+        if (earnEl) earnEl.textContent = '0';
+        return { smv, hours, totalQty, targetQty: 0, earnedMin: 0, efficiency: 0 };
+      }
+
+      const availableMin = hours * 60;
+      const targetQty = Math.round(availableMin / smv);
+      const earnedMin = totalQty * smv;
+      const efficiency = availableMin > 0 ? +((earnedMin / availableMin) * 100).toFixed(2) : 0;
+
+      if (targetEl) targetEl.textContent = String(targetQty);
+      if (effEl) effEl.textContent = `${efficiency}%`;
+      if (earnEl) earnEl.textContent = earnedMin.toFixed(1);
+      return { smv, hours, totalQty, targetQty, earnedMin, efficiency };
+    }
+
+    async function submitAssignment() {
+      const emp = findEmployeeByCodeOrId(document.getElementById('asEmpCode').value);
+      const lineId = resolveLineId(document.getElementById('asLineId').value);
+      const workDate = document.getElementById('asDate').value.trim() || todayISO();
+      if (!emp) return setFeedback('err', 'Employee Name বা ID পাওয়া যায়নি।');
+
+      const lineObj = lineMetaMap.get(String(lineId)) || {};
+      const rowPayload = {
+        employee_id: emp.id,
+        line_id: lineId,
+        assignment_date: workDate,
+        status: 'active',
+        ...(lineObj.factory_id || defaultFactoryId ? { factory_id: lineObj.factory_id || defaultFactoryId } : {}),
+        ...(lineObj.floor_id || defaultFloorId ? { floor_id: lineObj.floor_id || defaultFloorId } : {})
+      };
+
+      const { error } = await db.from('daily_assignments').upsert(
+        rowPayload,
+        { onConflict: 'employee_id,assignment_date' }
+      );
+      if (error) {
+        const ins = await db.from('daily_assignments').insert(rowPayload);
+        if (ins.error) return setFeedback('err', 'Save failed: ' + ins.error.message);
+      }
+      await refreshAssignmentsMap();
+      filterFloorData();
+      setFeedback('ok', `${emp.full_name} (${emp.employee_code})-এর অ্যাসাইনমেন্ট আপডেট হয়েছে।`);
+      await loadRecentRecords('daily_assignments');
+    }
+
+    async function submitHourlyIndividual() {
+      autoLockLineForHourly();
+      const emp = findEmployeeByCodeOrId(document.getElementById('hiEmpCode').value);
+      const lineId = document.getElementById('hiLineId').value;
+      const processId = document.getElementById('hiProcId').value;
+      const workDate = document.getElementById('hiDate').value || todayISO();
+      const calc = previewHourlyEfficiency();
+
+      if (!emp) return setFeedback('err', 'সঠিক Employee ID বা নাম দিন।');
+      if (calc.hours <= 0 || calc.totalQty <= 0) return setFeedback('err', 'কয় ঘণ্টার প্রোডাকশন এবং টোটাল প্রোডাকশন সঠিকভাবে দিন।');
+
+      const pObj = processObjMap.get(String(processId || ''));
+      const payload = {
+        employee_id: emp.id,
+        line_id: lineId,
+        process_id: processId,
+        hour_no: calc.hours,
+        working_hours: calc.hours,
+        output_qty: calc.totalQty,
+        total_qty: calc.totalQty,
+        smv: calc.smv,
+        target_qty: calc.targetQty,
+        efficiency: calc.efficiency,
+        work_date: workDate
+      };
+
+      const candidates = resolvedHourlyIndTable
+        ? [resolvedHourlyIndTable, ...HOURLY_IND_TABLES.filter(t => t !== resolvedHourlyIndTable)]
+        : HOURLY_IND_TABLES;
+
+      let savedTable = null;
+      let lastErr = '';
+
+      for (const tbl of candidates) {
+        const { error } = await db.from(tbl).insert(payload);
+        if (!error) {
+          savedTable = tbl;
+          resolvedHourlyIndTable = tbl;
+          break;
+        }
+        lastErr = error.message || '';
+        const missingTable = lastErr.includes('schema cache') || lastErr.includes('does not exist') || lastErr.includes('column');
+        if (!missingTable) {
+          return setFeedback('err', `Save failed (${tbl}): ${lastErr}`);
+        }
+      }
+
+      const draftRecord = {
+        ...payload,
+        employee_code: emp.employee_code,
+        employee_name: emp.full_name,
+        process_name: pObj ? (pObj.process_name || pObj.name || processId) : processId,
+        line_name: lineMetaMap.get(String(lineId))?.line_name || lineId,
+        saved_mode: savedTable ? `supabase:${savedTable}` : 'local_draft',
+        created_at: new Date().toISOString()
+      };
+
+      const queue = readLocalQueue(LOCAL_QUEUE_KEY);
+      queue.unshift(draftRecord);
+      writeLocalQueue(LOCAL_QUEUE_KEY, queue);
+
+      const procLabel = pObj ? (pObj.process_name || pObj.name || processId) : processId;
+      if (savedTable) {
+        setFeedback('ok', `${emp.full_name} • ${procLabel} (SMV ${calc.smv}) • ${calc.hours}h • Total ${calc.totalQty} pcs → Efficiency ${calc.efficiency}% [${savedTable}]`);
+      } else {
+        setFeedback('ok', `${emp.full_name} • ${procLabel} • ${calc.hours}h • Total ${calc.totalQty} pcs → Efficiency ${calc.efficiency}% (Local Draft saved)`);
+      }
+      await loadRecentRecords(savedTable || 'hourly_individual_production');
+    }
+
+    async function submitHourlyLine() {
+      const lineId = document.getElementById('hlLineId').value;
+      const hourNo = Number(document.getElementById('hlHour').value || 1);
+      const targetQty = Number(document.getElementById('hlTarget').value || 0);
+      const outputQty = Number(document.getElementById('hlQty').value || 0);
+      if (outputQty <= 0) return setFeedback('err', 'সঠিক Line Output (Pcs) দিন।');
+
+      const { error } = await db.from('hourly_line_production').insert({
+        line_id: lineId,
+        hour_no: hourNo,
+        target_qty: targetQty,
+        output_qty: outputQty,
+        work_date: todayISO()
+      });
+      if (error) return setFeedback('err', 'Save failed: ' + error.message);
+      setFeedback('ok', `Line Hour ${hourNo} (${outputQty} pcs) সেভ হয়েছে।`);
+      await loadRecentRecords('hourly_line_production');
+    }
+
+    async function submitSkillEval() {
+      const emp = findEmployeeByCodeOrId(document.getElementById('skEmpCode').value);
+      const processId = document.getElementById('skProcId').value;
+      const skillLevel = Number(document.getElementById('skLevel').value || 3);
+      const effVal = document.getElementById('skEff').value;
+      if (!emp) return setFeedback('err', 'Employee Name বা ID পাওয়া যায়নি।');
+
+      const payload = {
+        employee_id: emp.id,
+        process_id: processId,
+        skill_level: skillLevel,
+        evaluated_at: todayISO()
+      };
+      if (effVal !== '') payload.skill_score = Number(effVal) / 100;
+
+      const { error } = await db.from('employee_skills').insert(payload);
+      if (error) return setFeedback('err', 'Save failed: ' + error.message);
+
+      totalSkillCount += 1;
+      document.getElementById('fac-skills').textContent = totalSkillCount;
+      document.getElementById('fl-skills').textContent = totalSkillCount;
+      await renderMachineDashboard();
+      setFeedback('ok', `${emp.full_name}-এর Skill Level ${skillLevel} সেভ হয়েছে ও ম্যাট্রিক্স আপডেট হয়েছে।`);
+      await loadRecentRecords('employee_skills');
+    }
+
+    function setReportRange(mode) {
+      const fromEl = document.getElementById('rpFrom');
+      const toEl = document.getElementById('rpTo');
+      const today = todayISO();
+      if (toEl) toEl.value = today;
+      if (mode === 'weekly' && fromEl) fromEl.value = shiftDateISO(-6);
+      if (mode === 'monthly' && fromEl) {
+        const d = new Date();
+        fromEl.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+      }
+    }
+
+    async function runPeriodReport() {
+      const empRaw = document.getElementById('rpEmpCode')?.value.trim() || '';
+      const emp = empRaw ? findEmployeeByCodeOrId(empRaw) : null;
+      const fromDate = document.getElementById('rpFrom')?.value || shiftDateISO(-30);
+      const toDate = document.getElementById('rpTo')?.value || todayISO();
+
+      let rows = [];
+      const targetTables = resolvedHourlyIndTable ? [resolvedHourlyIndTable] : HOURLY_IND_TABLES;
+      for (const tbl of targetTables) {
+        let q = db.from(tbl).select('*').gte('work_date', fromDate).lte('work_date', toDate).limit(2000);
+        if (emp) q = q.eq('employee_id', emp.id);
+        const { data, error } = await q;
+        if (!error && Array.isArray(data)) {
+          rows = data;
+          resolvedHourlyIndTable = tbl;
+          break;
+        }
+      }
+
+      const localRows = readLocalQueue(LOCAL_QUEUE_KEY).filter(r => {
+        const wd = r.work_date || todayISO();
+        const inRange = wd >= fromDate && wd <= toDate;
+        const matchEmp = !emp || String(r.employee_id) === String(emp.id);
+        return inRange && matchEmp;
+      });
+
+      const merged = [...rows, ...localRows];
+      const empMap = new Map(allEmployees.map(e => [String(e.id), e]));
+
+      const normalized = merged.map(r => {
+        const eObj = empMap.get(String(r.employee_id));
+        const hrs = Number(r.working_hours ?? r.hour_no ?? 0);
+        const qty = Number(r.total_qty ?? r.output_qty ?? 0);
+        const smv = Number(r.smv ?? processObjMap.get(String(r.process_id || ''))?._smv ?? 0);
+        const targetQty = Number(r.target_qty ?? (smv && hrs ? Math.round((hrs * 60) / smv) : 0));
+        const eff = Number(r.efficiency ?? (targetQty > 0 ? (qty / targetQty) * 100 : 0));
+        return {
+          work_date: r.work_date || todayISO(),
+          employee_code: r.employee_code || eObj?.employee_code || '',
+          employee_name: r.employee_name || eObj?.full_name || r.employee_id || 'Unknown',
+          line_name: r.line_name || lineMetaMap.get(String(r.line_id || ''))?.line_name || r.line_id || '-',
+          process_name: r.process_name || processMap.get(String(r.process_id || '')) || r.process_id || '-',
+          hours: hrs,
+          total_qty: qty,
+          target_qty: targetQty,
+          efficiency: +eff.toFixed(2)
+        };
+      });
+
+      const totalHours = normalized.reduce((s, r) => s + r.hours, 0);
+      const totalQty = normalized.reduce((s, r) => s + r.total_qty, 0);
+      const totalTarget = normalized.reduce((s, r) => s + r.target_qty, 0);
+      const avgEff = totalTarget > 0
+        ? ((totalQty / totalTarget) * 100).toFixed(2)
+        : (normalized.length ? (normalized.reduce((s, r) => s + r.efficiency, 0) / normalized.length).toFixed(2) : '0.00');
+
+      lastReportState = {
+        label: emp ? `${emp.full_name} (${emp.employee_code})` : 'All Operators',
+        fromDate, toDate,
+        totalHours, totalQty, totalTarget, avgEff,
+        rows: normalized
+      };
+
+      const sumEl = document.getElementById('rpSummary');
+      sumEl.classList.remove('hidden');
+      sumEl.innerHTML = `
+        <div class="stat-box"><div class="stat-val">${totalQty}</div><div class="stat-lbl">Total Pcs</div></div>
+        <div class="stat-box"><div class="stat-val blue">${totalHours}</div><div class="stat-lbl">Total Hours</div></div>
+        <div class="stat-box"><div class="stat-val amber">${totalTarget}</div><div class="stat-lbl">Target Pcs</div></div>
+        <div class="stat-box"><div class="stat-val">${avgEff}%</div><div class="stat-lbl">Avg Efficiency</div></div>
+      `;
+
+      const tblWrap = document.getElementById('rpTableWrap');
+      tblWrap.classList.remove('hidden');
+      if (!normalized.length) {
+        tblWrap.innerHTML = '<div class="empty-msg">এই Date range-এ কোনো ডেটা পাওয়া যায়নি।</div>';
+        return;
+      }
+      tblWrap.innerHTML = `
+        <div class="table-wrap">
+          <table class="matrix-table">
+            <thead>
+              <tr><th>Date</th><th>Operator</th><th>Line</th><th>Process</th><th>Hrs</th><th>Total</th><th>Eff%</th></tr>
+            </thead>
+            <tbody>
+              ${normalized.map(r => `
+                <tr>
+                  <td>${r.work_date}</td>
+                  <td>${r.employee_name}</td>
+                  <td>${r.line_name}</td>
+                  <td>${r.process_name}</td>
+                  <td>${r.hours}</td>
+                  <td>${r.total_qty}</td>
+                  <td>${r.efficiency}%</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+      setFeedback('ok', `${lastReportState.label} • ${fromDate} to ${toDate} • ${normalized.length} rows ready.`);
+    }
+
+    function exportReportExcel() {
+      if (!lastReportState || !lastReportState.rows.length) {
+        return setFeedback('err', 'আগে Generate Total Data চাপুন।');
+      }
+      if (!window.XLSX) return setFeedback('err', 'Excel library লোড হয়নি।');
+      const ws = XLSX.utils.json_to_sheet(lastReportState.rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Operator_Report');
+      XLSX.writeFile(wb, `Beacon_Report_${lastReportState.fromDate}_to_${lastReportState.toDate}.xlsx`);
+      setFeedback('ok', 'Excel ফাইল ডাউনলোড শুরু হয়েছে।');
+    }
+
+    function exportReportPDF() {
+      if (!lastReportState || !lastReportState.rows.length) {
+        return setFeedback('err', 'আগে Generate Total Data চাপুন।');
+      }
+      const jsPDF = window.jspdf?.jsPDF;
+      if (!jsPDF) return setFeedback('err', 'PDF library লোড হয়নি।');
+      const doc = new jsPDF({ orientation: 'landscape' });
+      doc.setFontSize(13);
+      doc.text(`Beacon Knit Wear Ltd. (Fac-02) - ${lastReportState.label}`, 14, 14);
+      doc.setFontSize(10);
+      doc.text(`Range: ${lastReportState.fromDate} to ${lastReportState.toDate} | Total: ${lastReportState.totalQty} pcs | Hrs: ${lastReportState.totalHours} | Avg Eff: ${lastReportState.avgEff}%`, 14, 21);
+      doc.autoTable({
+        startY: 26,
+        head: [['Date', 'ID', 'Operator', 'Line', 'Process', 'Hours', 'Total Pcs', 'Target', 'Eff %']],
+        body: lastReportState.rows.map(r => [
+          r.work_date, r.employee_code, r.employee_name, r.line_name,
+          r.process_name, r.hours, r.total_qty, r.target_qty, `${r.efficiency}%`
+        ])
+      });
+      doc.save(`Beacon_Report_${lastReportState.fromDate}_to_${lastReportState.toDate}.pdf`);
+      setFeedback('ok', 'PDF ফাইল ডাউনলোড শুরু হয়েছে।');
+    }
+
+    async function loadRecentRecords(tableName) {
+      const box = document.getElementById('featRecords');
+      if (!box) return;
+      box.classList.remove('hidden');
+      box.innerHTML = '<div class="empty-msg">Loading recent records...</div>';
+
+      const targetTables = tableName === 'hourly_individual_production'
+        ? (resolvedHourlyIndTable ? [resolvedHourlyIndTable] : HOURLY_IND_TABLES)
+        : [tableName];
+
+      for (const tbl of targetTables) {
+        const { data, error } = await db.from(tbl).select('*').order('id', { ascending: false }).limit(10);
+        if (!error) {
+          if (!data || !data.length) {
+            box.innerHTML = `<div class="empty-msg">No records found in ${tbl}.</div>`;
+            return;
+          }
+          box.innerHTML = data.map((row, i) => `
+            <div style="padding:6px 0; border-bottom:1px solid var(--border); word-break:break-word;">
+              <strong>#${i + 1} (${tbl})</strong> ${JSON.stringify(row)}
+            </div>
+          `).join('');
+          return;
+        }
+      }
+
+      const localRows = readLocalQueue(LOCAL_QUEUE_KEY);
+      if (localRows.length) {
+        box.innerHTML = `
+          <div style="color:var(--amber); margin-bottom:6px;">Local Draft Records (${localRows.length}):</div>
+          ${localRows.slice(0, 10).map((row, i) => `
+            <div style="padding:6px 0; border-bottom:1px solid var(--border); word-break:break-word;">
+              <strong>#${i + 1}</strong> ${row.employee_name || row.employee_id} (${row.employee_code || ''}) • ${row.working_hours || row.hour_no}h • ${row.total_qty || row.output_qty} pcs • Eff ${row.efficiency ?? 0}%
+            </div>
+          `).join('')}
+        `;
+      } else {
+        box.innerHTML = `<div class="empty-msg" style="color:var(--danger);">${tableName}: Table not found in Supabase schema cache.</div>`;
+      }
+    }
+
+    async function renderMachineDashboard() {
+      const minLvl = Number(document.getElementById('matrixLevelFilter')?.value || 0);
+      const { data: skills, error } = await db.from('employee_skills').select('*').limit(5000);
+
+      if (error || !skills || !skills.length) {
+        const tbody = document.getElementById('machineMatrixBody');
+        if (tbody) tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);">No skill data available.</td></tr>';
+        return;
+      }
+
+      const empMap = new Map((allEmployees || []).map(e => [String(e.id), e]));
+      const procStats = new Map();
+      const empSkillCount = new Map();
+
+      for (const s of skills) {
+        const lvl = Number(s.skill_level ?? s.rating ?? 0);
+        if (lvl < minLvl) continue;
+
+        const pid = String(s.process_id || '');
+        const name = processMap.get(pid) || s.process_name || `Process ${pid || 'N/A'}`;
+        const raw = Number(s.skill_score ?? s.score ?? s.skill_score_pct ?? s.points ?? s.rating_score ?? NaN);
+        const eff = Number.isNaN(raw) ? null : (raw <= 1 ? raw * 100 : raw);
+
+        if (!procStats.has(name)) {
+          procStats.set(name, { name, count: 0, hi: 0, effSum: 0, effN: 0 });
+        }
+        const st = procStats.get(name);
+        st.count += 1;
+        if (lvl >= 4) st.hi += 1;
+        if (eff !== null) { st.effSum += eff; st.effN += 1; }
+
+        const eid = String(s.employee_id || '');
+        if (lvl >= 3 && eid) {
+          empSkillCount.set(eid, (empSkillCount.get(eid) || 0) + 1);
+        }
+      }
+
+      const rows = [...procStats.values()].sort((a, b) => b.count - a.count);
+      const tbody = document.getElementById('machineMatrixBody');
+      if (tbody) {
+        tbody.innerHTML = rows.slice(0, 12).map(r => {
+          const avgEff = r.effN ? `${(r.effSum / r.effN).toFixed(1)}%` : '—';
+          return `
+            <tr class="matrix-row-btn" onclick="document.getElementById('globalSearchInput').value='${r.name.replace(/'/g, '')}'; handleGlobalSearch(); document.getElementById('globalSearchInput').focus();">
+              <td style="font-weight:600;">${r.name}</td>
+              <td><span class="status-pill">${r.count}</span></td>
+              <td>${avgEff}</td>
+              <td>${r.hi}</td>
+            </tr>
+          `;
+        }).join('') || '<tr><td colspan="4">No matching records.</td></tr>';
+      }
+
+      const shortageEl = document.getElementById('shortageList');
+      if (shortageEl) {
+        const low = [...rows].sort((a, b) => a.hi - b.hi).slice(0, 4);
+        shortageEl.innerHTML = low.map(r => `
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid var(--border);">
+            <span>${r.name}</span>
+            <span class="pill-warn">L4–L5: ${r.hi}</span>
+          </div>
+        `).join('') || 'No shortage alerts.';
+      }
+
+      const floorEl = document.getElementById('floorSnapshotGrid');
+      if (floorEl) {
+        floorEl.innerHTML = FLOOR_META.map(f => {
+          const count = (allEmployees || []).filter(e => {
+            const ln = Number(e.line_no ?? e.floor_no ?? e.line ?? e.assigned_line ?? 0);
+            return ln >= f.min && ln <= f.max;
+          }).length;
+          return `
+            <div class="floor-mini-card">
+              <div style="font-size:12px; font-weight:600;">${f.name}</div>
+              <div style="font-size:11px; color:var(--muted);">Lines ${f.lines}</div>
+              <div style="font-size:16px; font-weight:700; margin-top:4px; color:var(--accent);">${count} <span style="font-size:11px; color:var(--muted); font-weight:400;">emps</span></div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const champEl = document.getElementById('championList');
+      if (champEl) {
+        const top = [...empSkillCount.entries()]
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 5)
+          .map(([eid, cnt]) => {
+            const e = empMap.get(eid);
+            return `
+              <div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid var(--border);">
+                <span>${e?.full_name || `ID ${eid}`}</span>
+                <strong style="color:var(--accent);">${cnt} procs</strong>
+              </div>
+            `;
+          });
+        champEl.innerHTML = top.join('') || 'No multi-skill data yet.';
+      }
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function backdropClose(e, id) { if (e.target.id === id) closeModal(id); }
+
+    init();
+  </script>
+</body>
+</html>
