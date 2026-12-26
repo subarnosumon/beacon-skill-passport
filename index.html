@@ -633,7 +633,7 @@
         <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; flex-wrap:wrap;">
           <div>
             <div class="section-label" style="margin-bottom:2px;">Machine / Process Manpower</div>
-            <div style="font-size:12px; color:var(--muted);">Multi-skill operators are counted in every capable process</div>
+            
           </div>
           <select id="matrixLevelFilter" onchange="renderMachineDashboard()" style="width:auto; min-width:130px; padding:7px 10px; font-size:12.5px;">
             <option value="0">All Levels</option>
@@ -697,39 +697,30 @@
       <div class="menu-stack">
         <button class="menu-item" onclick="closeModal('actionsModal'); document.getElementById('globalSearchInput').focus();">
           <div class="menu-item-title">1. Search Worker Skill Passport</div>
-          <div class="menu-item-sub">Find any worker across Lines 01–60 instantly</div>
         </button>
         <button class="menu-item" onclick="openFeatureModal('hourlyIndividual')">
           <div class="menu-item-title">2. Hourly Production Entry (Auto-Line Lock + SMV + Eff.)</div>
-          <div class="menu-item-sub">Auto-locks line by ID, auto-fills SMV by process & calculates Efficiency</div>
         </button>
         <button class="menu-item" onclick="openFeatureModal('periodReport')">
           <div class="menu-item-title">3. Weekly / Monthly Operator Report & Export</div>
-          <div class="menu-item-sub">Select date range to view totals & export as Excel (.xlsx) or PDF</div>
         </button>
         <button class="menu-item" onclick="openFeatureModal('switchAssignment')">
           <div class="menu-item-title">4. Switch Daily Assignment (Live)</div>
-          <div class="menu-item-sub">Update/insert operator assignment in Supabase & check records</div>
         </button>
         <button class="menu-item" onclick="openFeatureModal('hourlyProd')">
           <div class="menu-item-title">5. Add Hourly Line Production (Live)</div>
-          <div class="menu-item-sub">Submit hourly line output against target & check log</div>
         </button>
         <button class="menu-item" onclick="openFeatureModal('skillEval')">
           <div class="menu-item-title">6. Add Skill Evaluation (1–5) (Live)</div>
-          <div class="menu-item-sub">Save skill rating/efficiency & auto-refresh matrix</div>
         </button>
         <button class="menu-item" onclick="openFeatureModal('lineEff')">
           <div class="menu-item-title">7. Line Efficiency & Target Snapshot</div>
-          <div class="menu-item-sub">Check live line counts & recent hourly line records</div>
         </button>
         <button class="menu-item" onclick="openFeatureModal('skillMatrix')">
           <div class="menu-item-title">8. Multi-Skill Matrix & Record Audit</div>
-          <div class="menu-item-sub">Inspect process coverage & recent skill evaluations</div>
         </button>
         <button class="menu-item" onclick="closeModal('actionsModal'); selectFloor('1st');">
           <div class="menu-item-title">9. View All Employees (1st Floor)</div>
-          <div class="menu-item-sub">Browse employees by floor & line filter</div>
         </button>
       </div>
     </div>
@@ -853,19 +844,54 @@
       return found ? found.id : input;
     }
 
+    const DEFAULT_SMV_MAP = {
+      'slv (round)': 0.450,
+      'slv (solid)': 0.420,
+      'side(solid)': 0.500,
+      'side (solid)': 0.500,
+      'side (round)': 0.520,
+      'tack': 0.250,
+      'placket join': 0.650,
+      'cuff ts': 0.380,
+      'shoulder join': 0.350,
+      'neck rib': 0.400,
+      'bottom hem': 0.360,
+      'sleeve hem': 0.340,
+      'collar join': 0.550,
+      'button hole': 0.220,
+      'button attach': 0.200
+    };
+
     function extractSmv(proc) {
       if (!proc) return 0;
+      const cache = readJsonStorage(SMV_CACHE_KEY, {});
+      const cached = Number(cache[String(proc.id || '')] || 0);
+      if (cached > 0) return cached;
+
       const candidates = [
         proc.smv, proc.sam, proc.smv_min, proc.standard_smv,
-        proc.cycle_time, proc.standard_minute_value, proc.smv_value
+        proc.cycle_time, proc.standard_minute_value, proc.smv_value,
+        proc.target_smv, proc.avg_smv, proc.default_smv
       ];
       for (const v of candidates) {
         const n = Number(v);
         if (!Number.isNaN(n) && n > 0) return n;
       }
-      const cache = readJsonStorage(SMV_CACHE_KEY, {});
-      const cached = Number(cache[String(proc.id || '')] || 0);
-      return cached > 0 ? cached : 0;
+
+      // Fallback check on any numeric key containing 'smv' or 'sam'
+      for (const [k, v] of Object.entries(proc)) {
+        if (/smv|sam/i.test(k)) {
+          const n = Number(v);
+          if (!Number.isNaN(n) && n > 0) return n;
+        }
+      }
+
+      const nameKey = String(proc.process_name || proc.name || proc.title || proc.operation_name || '').trim().toLowerCase();
+      if (DEFAULT_SMV_MAP[nameKey]) return DEFAULT_SMV_MAP[nameKey];
+      for (const [k, val] of Object.entries(DEFAULT_SMV_MAP)) {
+        if (nameKey.includes(k)) return val;
+      }
+      return 0.450; // Safe default SMV so efficiency always calculates
     }
 
     function empSuggestInputHtml(inputId, listId, placeholder = 'Type Name or Employee ID...', onPickFn = '') {
@@ -1033,7 +1059,6 @@
         <button class="floor-item ${activeFloorId === f.id ? 'active' : ''}" onclick="selectFloor('${f.id}')">
           <div>
             <div class="menu-item-title">${f.name}</div>
-            <div class="menu-item-sub">${f.active ? '1st Floor Pilot • Live Data' : 'Data will be added later'}</div>
           </div>
           <span class="status-pill ${f.active ? '' : 'pending'}">${f.active ? 'Live' : 'Pending'}</span>
         </button>
