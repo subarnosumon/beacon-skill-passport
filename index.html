@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="bn" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Worker Skill Passport | বী-কন নীট ওয়্যার লি. (ফ্যাক্টরি-০২)</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --dot: rgba(255, 255, 255, 0.06);
+      --glass: rgba(17, 25, 40, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.12);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --success: #34d399;
+      --card-inner: rgba(255, 255, 255, 0.04);
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+
+    [data-theme="light"] {
+      --bg: #f1f5f9;
+      --dot: rgba(15, 23, 42, 0.07);
+      --glass: rgba(255, 255, 255, 0.78);
+      --glass-border: rgba(15, 23, 42, 0.10);
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --accent-hover: #0369a1;
+      --success: #059669;
+      --card-inner: rgba(15, 23, 42, 0.04);
+      --shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+
+    body {
+      background-color: var(--bg);
+      background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+      background-size: 20px 20px;
+      color: var(--text);
+      min-height: 100vh;
+      padding-bottom: 40px;
+      transition: background-color 0.25s, color 0.25s;
+    }
+
+    /* Sticky Glass Navbar */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 20px;
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--glass-border);
+    }
+    .brand { font-size: 1rem; font-weight: 700; letter-spacing: 0.2px; }
+    .brand span { display: block; font-size: 0.75rem; font-weight: 500; color: var(--muted); }
+
+    .theme-btn {
+      background: var(--card-inner);
+      border: 1px solid var(--glass-border);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .container {
+      max-width: 780px;
+      margin: 22px auto;
+      padding: 0 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .glass-card {
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+
+    /* Search Box */
+    .search-row {
+      display: flex;
+      gap: 10px;
+    }
+    .search-row input {
+      flex: 1;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--glass-border);
+      background: var(--card-inner);
+      color: var(--text);
+      font-size: 1rem;
+      outline: none;
+    }
+    .search-row input::placeholder { color: var(--muted); }
+    .btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      padding: 0 20px;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .btn:hover { background: var(--accent-hover); }
+
+    .status { font-size: 0.85rem; color: var(--muted); margin-top: 10px; }
+    .status.error { color: #f87171; }
+
+    /* Passport Grid */
+    .header-info {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--glass-border);
+    }
+    .op-name { font-size: 1.25rem; font-weight: 700; }
+    .op-meta { font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+    .badge {
+      background: rgba(52, 211, 153, 0.15);
+      color: var(--success);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat-box {
+      background: var(--card-inner);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .stat-label { font-size: 0.75rem; color: var(--muted); }
+    .stat-value { font-size: 1.15rem; font-weight: 700; margin-top: 4px; }
+
+    .section-title { font-size: 0.95rem; font-weight: 600; margin: 12px 0 8px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--glass-border);
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 0.8rem; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+
+  <nav class="navbar">
+    <div class="brand">
+      Worker Skill Passport
+      <span>বী-কন নীট ওয়্যার লি. (ফ্যাক্টরি-০২)</span>
+    </div>
+    <button class="theme-btn" id="themeToggle">☀️ Light</button>
+  </nav>
+
+  <main class="container">
+    <!-- Search Card -->
+    <section class="glass-card">
+      <div class="search-row">
+        <input type="text" id="cardInput" placeholder="কার্ড নম্বর লিখুন (যেমন: 40110001)" value="40110001" />
+        <button class="btn" id="searchBtn">সার্চ</button>
+      </div>
+      <div id="statusMsg" class="status">কার্ড নম্বর দিয়ে সার্চ বাটনে ক্লিক করুন।</div>
+    </section>
+
+    <!-- Result Card -->
+    <section id="resultSection" class="glass-card hidden">
+      <div class="header-info">
+        <div>
+          <div class="op-name" id="opName">-</div>
+          <div class="op-meta" id="opMeta">-</div>
+        </div>
+        <div class="badge" id="opEff">-</div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-label">লগড দিন</div>
+          <div class="stat-value" id="statDays">-</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">মোট প্রোডাকশন</div>
+          <div class="stat-value" id="statQty">-</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">প্রসেস</div>
+          <div class="stat-value" id="statProcess" style="font-size: 0.95rem;">-</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">মেশিন</div>
+          <div class="stat-value" id="statMachine" style="font-size: 0.95rem;">-</div>
+        </div>
+      </div>
+
+      <div class="section-title">ঘণ্টাভিত্তিক গড় আউটপুট (Hourly Average)</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>লাইন</th>
+              <th>প্রসেস</th>
+              <th>Avg H1</th>
+              <th>Avg H2</th>
+              <th>Avg H3</th>
+              <th>Samples</th>
+            </tr>
+          </thead>
+          <tbody id="hourlyBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+      // Supabase URL এবং Publishable Key
+  const SUPABASE_URL = "https://okrprjmyagfcuznpahlm.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_vbzVxUxz_1aI_ciITmwOZg_-dU7oWGg";
+  const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // Theme Toggle
+    const themeToggle = document.getElementById("themeToggle");
+    themeToggle.addEventListener("click", () => {
+      const html = document.documentElement;
+      const isDark = html.getAttribute("data-theme") === "dark";
+      html.setAttribute("data-theme", isDark ? "light" : "dark");
+      themeToggle.textContent = isDark ? "🌙 Dark" : "☀️ Light";
+    });
+
+    async function loadSkillPassport(cardNo) {
+      const [{ data: passport, error: pErr }, { data: hourly, error: hErr }] = await Promise.all([
+        supabase
+          .from("v_operator_skill_passport")
+          .select("*")
+          .eq("card_no", cardNo)
+          .single(),
+        supabase
+          .from("v_operator_hourly_avg")
+          .select("*")
+          .eq("card_no", cardNo)
+      ]);
+
+      if (pErr || hErr) {
+        throw new Error(pErr?.message || hErr?.message || "ডেটা পাওয়া যায়নি");
+      }
+      return { passport, hourly };
+    }
+
+    const searchBtn = document.getElementById("searchBtn");
+    const cardInput = document.getElementById("cardInput");
+    const statusMsg = document.getElementById("statusMsg");
+    const resultSection = document.getElementById("resultSection");
+
+    async function handleSearch() {
+      const cardNo = cardInput.value.trim();
+      if (!cardNo) {
+        statusMsg.textContent = "অনুগ্রহ করে একটি কার্ড নম্বর লিখুন।";
+        statusMsg.className = "status error";
+        return;
+      }
+
+      statusMsg.textContent = "ডেটা লোড হচ্ছে...";
+      statusMsg.className = "status";
+      resultSection.classList.add("hidden");
+
+      try {
+        const { passport, hourly } = await loadSkillPassport(cardNo);
+
+        document.getElementById("opName").textContent = passport.employee_name || "N/A";
+        document.getElementById("opMeta").textContent =
+          `কার্ড: ${passport.card_no} | ${passport.hr_line || "-"} (${passport.hr_floor || "-"} Floor) | ${passport.designation || "-"} (Grade ${passport.grade_info || "-"})`;
+        document.getElementById("opEff").textContent =
+          `Efficiency: ${passport.avg_efficiency ?? 0}%`;
+
+        document.getElementById("statDays").textContent = passport.logged_days ?? 0;
+        document.getElementById("statQty").textContent = passport.total_achieve_qty ?? 0;
+        document.getElementById("statProcess").textContent = passport.processes_done || "-";
+        document.getElementById("statMachine").textContent = passport.machines_used || "-";
+
+        const tbody = document.getElementById("hourlyBody");
+        tbody.innerHTML = "";
+        if (hourly && hourly.length > 0) {
+          hourly.forEach(row => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+              <td>${row.line_info || "-"}</td>
+              <td>${row.process_name || "-"}</td>
+              <td>${row.avg_h1 ?? "-"}</td>
+              <td>${row.avg_h2 ?? "-"}</td>
+              <td>${row.avg_h3 ?? "-"}</td>
+              <td>${row.samples ?? 0}</td>
+            `;
+            tbody.appendChild(tr);
+          });
+        } else {
+          tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted);">আওয়ারলি ডেটা নেই</td></tr>`;
+        }
+
+        resultSection.classList.remove("hidden");
+        statusMsg.textContent = "সফলভাবে লোড হয়েছে।";
+      } catch (err) {
+        statusMsg.textContent = "ত্রুটি: " + err.message;
+        statusMsg.className = "status error";
+      }
+    }
+
+    searchBtn.addEventListener("click", handleSearch);
+    cardInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") handleSearch();
+    });
+  </script>
+</body>
+</html>
