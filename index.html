@@ -527,7 +527,7 @@
 
       <div id="floorPendingWrap" class="hidden">
         <div class="empty-msg">
-          এই ফ্লোরের ডেটা এখনো Supabase-এ যুক্ত করা হয়নি। ডেটা আপডেট করলেই 1st Floor-এর মতো একই ড্যাশবোর্ড এখানে চালু হয়ে যাবে।
+          এই ফ্লোরের ডেটা এখনো Supabase-এ যুক্ত করা হয়নি। ডেটা আপডেট করলেই 1st Floor-এর মতো একই ড্যাশবোর্ড এখানে চালু হয়ে যাবে।
         </div>
       </div>
     </div>
@@ -691,6 +691,9 @@
     let allProcesses = [];
     let empLinesMap = new Map();
     let processMap = new Map();
+    let lineMetaMap = new Map();
+    let defaultFactoryId = null;
+    let defaultFloorId = null;
     let totalSkillCount = 0;
     let activeFloorId = null;
 
@@ -740,7 +743,7 @@
       if (!input || !list) return;
 
       if (!allEmployees.length) {
-        list.innerHTML = '<div class="empty-msg">Employee তালিকা এখনো লোড হয়নি</div>';
+        list.innerHTML = '<div class="empty-msg">Employee তালিকা এখনো লোড হয়নি</div>';
         list.classList.remove('hidden');
         return;
       }
@@ -801,11 +804,12 @@
     async function init() {
       renderFloorModalList();
       try {
-        const [linesRes, empRes, skillCountRes, procRes] = await Promise.all([
+        const [linesRes, empRes, skillCountRes, procRes, assignSampleRes] = await Promise.all([
           db.from('lines').select('*'),
           db.from('employees').select('*').limit(5000),
           db.from('employee_skills').select('id', { count: 'exact', head: true }),
-          db.from('processes').select('*').limit(2000)
+          db.from('processes').select('*').limit(2000),
+          db.from('daily_assignments').select('factory_id, floor_id').limit(5)
         ]);
 
         if (linesRes.error) throw linesRes.error;
@@ -821,6 +825,13 @@
         allLines = (linesRes.data || []).sort((a, b) =>
           (a.line_name || a.name || '').localeCompare(b.line_name || b.name || '', undefined, { numeric: true, sensitivity: 'base' })
         );
+        lineMetaMap = new Map();
+        allLines.forEach(l => lineMetaMap.set(String(l.id), l));
+
+        const sampleAssign = (assignSampleRes.data || []).find(r => r.factory_id || r.floor_id) || {};
+        defaultFactoryId = allLines[0]?.factory_id || sampleAssign.factory_id || null;
+        defaultFloorId = allLines[0]?.floor_id || sampleAssign.floor_id || null;
+
         allEmployees = empRes.data || [];
         totalSkillCount = skillCountRes.count ?? 0;
 
@@ -986,7 +997,7 @@
         const pid = String(s.process_id || '');
         const pName = processMap.get(pid) || s.process_name || `Process ID: ${pid || 'N/A'}`;
         const lvl = s.skill_level ?? s.rating ?? '—';
-        const rawScore = s.score ?? s.skill_score ?? s.points ?? s.rating_score;
+        const rawScore = s.skill_score ?? s.score ?? s.skill_score_pct ?? s.points ?? s.rating_score;
         let effHtml = '';
         if (rawScore !== undefined && rawScore !== null && rawScore !== '') {
           const num = Number(rawScore);
@@ -1114,19 +1125,29 @@
       const emp = findEmployeeByCodeOrId(document.getElementById('asEmpCode').value);
       const lineId = resolveLineId(document.getElementById('asLineId').value);
       const workDate = document.getElementById('asDate').value.trim() || todayISO();
-      if (!emp) return setFeedback('err', 'Employee Name বা ID পাওয়া যায়নি।');
+      if (!emp) return setFeedback('err', 'Employee Name বা ID পাওয়া যায়নি।');
+
+      const lineObj = lineMetaMap.get(String(lineId)) || {};
+      const rowPayload = {
+        employee_id: emp.id,
+        line_id: lineId,
+        assignment_date: workDate,
+        status: 'active',
+        ...(lineObj.factory_id || defaultFactoryId ? { factory_id: lineObj.factory_id || defaultFactoryId } : {}),
+        ...(lineObj.floor_id || defaultFloorId ? { floor_id: lineObj.floor_id || defaultFloorId } : {})
+      };
 
       const { error } = await db.from('daily_assignments').upsert(
-        { employee_id: emp.id, line_id: lineId, assigned_date: workDate },
-        { onConflict: 'employee_id,assigned_date' }
+        rowPayload,
+        { onConflict: 'employee_id,assignment_date' }
       );
       if (error) {
-        const ins = await db.from('daily_assignments').insert({ employee_id: emp.id, line_id: lineId });
+        const ins = await db.from('daily_assignments').insert(rowPayload);
         if (ins.error) return setFeedback('err', 'Save failed: ' + ins.error.message);
       }
       await refreshAssignmentsMap();
       filterFloorData();
-      setFeedback('ok', `${emp.full_name} (${emp.employee_code})-এর অ্যাসাইনমেন্ট আপডেট হয়েছে।`);
+      setFeedback('ok', `${emp.full_name} (${emp.employee_code})-এর অ্যাসাইনমেন্ট আপডেট হয়েছে।`);
       await loadRecentRecords('daily_assignments');
     }
 
@@ -1178,11 +1199,11 @@
           created_at: new Date().toISOString()
         });
         writeLocalQueue(LOCAL_QUEUE_KEY, queue);
-        setFeedback('ok', `Supabase-এ hourly_individual_production টেবিল নেই—তাই ${emp.full_name} (${qty} pcs) Local Draft-এ সেভ হয়েছে।`);
+        setFeedback('ok', `Supabase-এ hourly_individual_production টেবিল নেই—তাই ${emp.full_name} (${qty} pcs) Local Draft-এ সেভ হয়েছে।`);
         return await loadRecentRecords('hourly_individual_production');
       }
 
-      setFeedback('ok', `${emp.full_name}-এর Hour ${hourNo} (${qty} pcs) [${savedTable}] সেভ হয়েছে।`);
+      setFeedback('ok', `${emp.full_name}-এর Hour ${hourNo} (${qty} pcs) [${savedTable}] সেভ হয়েছে।`);
       await loadRecentRecords(savedTable);
     }
 
@@ -1201,7 +1222,7 @@
         work_date: todayISO()
       });
       if (error) return setFeedback('err', 'Save failed: ' + error.message);
-      setFeedback('ok', `Line Hour ${hourNo} (${outputQty} pcs) সেভ হয়েছে।`);
+      setFeedback('ok', `Line Hour ${hourNo} (${outputQty} pcs) সেভ হয়েছে।`);
       await loadRecentRecords('hourly_line_production');
     }
 
@@ -1210,14 +1231,15 @@
       const processId = document.getElementById('skProcId').value;
       const skillLevel = Number(document.getElementById('skLevel').value || 3);
       const effVal = document.getElementById('skEff').value;
-      if (!emp) return setFeedback('err', 'Employee Name বা ID পাওয়া যায়নি।');
+      if (!emp) return setFeedback('err', 'Employee Name বা ID পাওয়া যায়নি।');
 
       const payload = {
         employee_id: emp.id,
         process_id: processId,
-        skill_level: skillLevel
+        skill_level: skillLevel,
+        evaluated_at: todayISO()
       };
-      if (effVal !== '') payload.score = Number(effVal);
+      if (effVal !== '') payload.skill_score = Number(effVal) / 100;
 
       const { error } = await db.from('employee_skills').insert(payload);
       if (error) return setFeedback('err', 'Save failed: ' + error.message);
@@ -1226,7 +1248,7 @@
       document.getElementById('fac-skills').textContent = totalSkillCount;
       document.getElementById('fl-skills').textContent = totalSkillCount;
       await renderMachineDashboard();
-      setFeedback('ok', `${emp.full_name}-এর Skill Level ${skillLevel} সেভ হয়েছে ও ম্যাট্রিক্স আপডেট হয়েছে।`);
+      setFeedback('ok', `${emp.full_name}-এর Skill Level ${skillLevel} সেভ হয়েছে ও ম্যাট্রিক্স আপডেট হয়েছে।`);
       await loadRecentRecords('employee_skills');
     }
 
@@ -1259,7 +1281,7 @@
       const localRows = readLocalQueue(LOCAL_QUEUE_KEY);
       if (localRows.length) {
         box.innerHTML = `
-          <div style="color:#fbbf24; margin-bottom:6px;">Supabase টেবিল না থাকায় Local Draft দেখাচ্ছে (${localRows.length}):</div>
+          <div style="color:#fbbf24; margin-bottom:6px;">Supabase টেবিল না থাকায় Local Draft দেখাচ্ছে (${localRows.length}):</div>
           ${localRows.slice(0, 10).map((row, i) => `
             <div style="padding:6px 0; border-bottom:1px solid var(--border); word-break:break-word;">
               <strong>#${i + 1}</strong> ${row.employee_name || row.employee_id} (${row.employee_code || ''}) • Hour ${row.hour_no} • ${row.output_qty} pcs
@@ -1291,7 +1313,7 @@
 
         const pid = String(s.process_id || '');
         const name = processMap.get(pid) || s.process_name || `Process ${pid || 'N/A'}`;
-        const raw = Number(s.score ?? s.skill_score ?? s.points ?? s.rating_score ?? NaN);
+        const raw = Number(s.skill_score ?? s.score ?? s.skill_score_pct ?? s.points ?? s.rating_score ?? NaN);
         const eff = Number.isNaN(raw) ? null : (raw <= 1 ? raw * 100 : raw);
 
         if (!procStats.has(name)) {
