@@ -12,7 +12,8 @@
     :root {
       --bg: #0b1120;
       --bg-glow: #172544;
-      --bg-grid: rgba(148, 163, 184, 0.06);
+      --bg-grid: rgba(148, 163, 184, 0.055);
+      --bg-grid-major: rgba(59, 130, 246, 0.075);
       --card: rgba(23, 33, 56, 0.78);
       --card-solid: #141e33;
       --surface-2: rgba(11, 17, 32, 0.65);
@@ -31,7 +32,8 @@
     html[data-theme="light"] {
       --bg: #eef2f7;
       --bg-glow: #dbeafe;
-      --bg-grid: rgba(15, 23, 42, 0.07);
+      --bg-grid: rgba(15, 23, 42, 0.055);
+      --bg-grid-major: rgba(37, 99, 235, 0.07);
       --card: rgba(255, 255, 255, 0.84);
       --card-solid: #ffffff;
       --surface-2: rgba(241, 245, 249, 0.92);
@@ -57,9 +59,12 @@
     body {
       background-color: var(--bg);
       background-image:
-        radial-gradient(circle at top, var(--bg-glow) 0%, var(--bg) 58%),
-        radial-gradient(var(--bg-grid) 1px, transparent 1px);
-      background-size: 100% 100%, 20px 20px;
+        radial-gradient(circle at top, var(--bg-glow) 0%, var(--bg) 60%),
+        linear-gradient(to right, var(--bg-grid) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--bg-grid) 1px, transparent 1px),
+        linear-gradient(to right, var(--bg-grid-major) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--bg-grid-major) 1px, transparent 1px);
+      background-size: 100% 100%, 24px 24px, 24px 24px, 120px 120px, 120px 120px;
       color: var(--text);
       min-height: 100vh;
       padding: 0 0 40px;
@@ -400,6 +405,25 @@
     .skill-right { text-align: right; flex-shrink: 0; }
     .skill-score { font-size: 12px; color: var(--muted); margin-top: 4px; }
 
+
+    .eff-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .eff-green { background: rgba(16, 185, 129, 0.18); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.4); }
+    .eff-yellow { background: rgba(245, 158, 11, 0.2); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.45); }
+    .eff-red { background: rgba(239, 68, 68, 0.18); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.42); }
+    html[data-theme="light"] .eff-green { color: #047857; }
+    html[data-theme="light"] .eff-yellow { color: #b45309; }
+    html[data-theme="light"] .eff-red { color: #b91c1c; }
+    .eff-val-green { color: #10b981 !important; }
+    .eff-val-yellow { color: #f59e0b !important; }
+    .eff-val-red { color: #ef4444 !important; }
+
     .hidden { display: none !important; }
     .form-group { margin-bottom: 10px; }
     .form-group label {
@@ -721,6 +745,12 @@
         </button>
         <button class="menu-item" onclick="closeModal('actionsModal'); selectFloor('1st');">
           <div class="menu-item-title">9. View All Employees (1st Floor)</div>
+        </button>
+        <button class="menu-item" onclick="openFeatureModal('skillMatrix')">
+          <div class="menu-item-title">10. Operator Skill Matrix</div>
+        </button>
+        <button class="menu-item" onclick="openFeatureModal('floorReport')">
+          <div class="menu-item-title">11. Floor-by-Floor Production Report</div>
         </button>
       </div>
     </div>
@@ -1174,7 +1204,7 @@
           const effText = Number.isNaN(num)
             ? `${rawScore}`
             : `${num <= 1 ? +(num * 100).toFixed(1) : +num.toFixed(1)}%`;
-          effHtml = `<div class="skill-score">Efficiency: ${effText}</div>`;
+          effHtml = `<div class="skill-score">Efficiency: <span class="eff-badge ${getEffBand(num <= 1 ? num * 100 : num).cls}">${effText}</span></div>`;
         }
 
         return `
@@ -1272,36 +1302,86 @@
           onHourlyProcessChange();
         }, 0);
       } else if (key === 'periodReport') {
-        title.textContent = 'Weekly / Monthly Operator Report & Export';
+        title.textContent = 'Production Report (Machine, Date Range & Efficiency)';
+        const procOpts = `<option value="all">All Machines / Processes</option>` + processOptionsHtml();
         body.innerHTML = `
           <div id="featFeedback" class="hidden"></div>
-          <div class="form-group">
-            <label><span>Operator ID / Name (Leave blank for All Operators)</span></label>
-            ${empSuggestInputHtml('rpEmpCode', 'rpEmpSuggest', 'Enter ID or Name (blank = All)')}
+          <div class="form-row-2">
+            <div class="form-group">
+              <label><span>Operator ID / Name (Optional)</span></label>
+              ${empSuggestInputHtml('rpEmpCode', 'rpEmpSuggest', 'Blank = All Operators')}
+            </div>
+            <div class="form-group">
+              <label><span>Machine / Process</span></label>
+              <select id="rpMachine">${procOpts}</select>
+            </div>
           </div>
           <div class="form-row-2">
             <div class="form-group">
               <label><span>From Date</span></label>
-              <input type="date" id="rpFrom" value="2026-11-01" />
+              <input type="date" id="rpFrom" value="${shiftDateISO(-30)}" />
             </div>
             <div class="form-group">
               <label><span>To Date</span></label>
               <input type="date" id="rpTo" value="${todayISO()}" />
             </div>
           </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label><span>Period Preset</span></label>
+              <select id="rpPeriodType" onchange="onPeriodTypeChange()">
+                <option value="custom">Custom Range</option>
+                <option value="daily">Daily (Today)</option>
+                <option value="weekly">Weekly (Last 7 Days)</option>
+                <option value="monthly">Monthly (This Month)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label><span>Efficiency Range</span></label>
+              <select id="rpEffBand">
+                <option value="all">All Efficiency</option>
+                <option value="green">Green (≥ 85%)</option>
+                <option value="yellow">Yellow (75% – 84.99%)</option>
+                <option value="red">Red (< 75%)</option>
+              </select>
+            </div>
+          </div>
           <div class="action-btn-row" style="margin-top:0;margin-bottom:10px;">
-            <button type="button" class="btn-sm" onclick="setReportRange('weekly')">Last 7 Days (Weekly)</button>
-            <button type="button" class="btn-sm" onclick="setReportRange('monthly')">This Month (Monthly)</button>
-            <button type="button" class="btn-sm" onclick="setReportRange('all')">Nov–Dec 2026</button>
+            <button type="button" class="btn-sm" onclick="setReportRange('daily')">Daily</button>
+            <button type="button" class="btn-sm" onclick="setReportRange('weekly')">Weekly (7d)</button>
+            <button type="button" class="btn-sm" onclick="setReportRange('monthly')">Monthly</button>
+            <button type="button" class="btn-sm" onclick="setReportRange('all')">All Dates</button>
           </div>
           <div class="action-btn-row">
-            <button class="btn-primary" style="flex:1;" onclick="runPeriodReport()">Generate Total Data</button>
+            <button class="btn-primary" style="flex:1;" onclick="runPeriodReport()">Generate Report</button>
             <button class="btn-secondary" style="width:auto;padding:10px 14px;" onclick="exportReportExcel()">📊 Excel</button>
             <button class="btn-secondary" style="width:auto;padding:10px 14px;" onclick="exportReportPDF()">📄 PDF</button>
           </div>
           <div id="rpSummary" class="stats-grid-4 hidden" style="margin-top:12px;"></div>
-          <div id="rpTableWrap" class="record-box hidden" style="max-height:300px;"></div>
+          <div id="rpTableWrap" class="record-box hidden" style="max-height:320px;"></div>
         `;
+      } else if (key === 'floorReport') {
+        title.textContent = 'Floor-by-Floor Production Report';
+        body.innerHTML = `
+          <div id="featFeedback" class="hidden"></div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label><span>From Date</span></label>
+              <input type="date" id="flRpFrom" value="${shiftDateISO(-30)}" />
+            </div>
+            <div class="form-group">
+              <label><span>To Date</span></label>
+              <input type="date" id="flRpTo" value="${todayISO()}" />
+            </div>
+          </div>
+          <div class="action-btn-row">
+            <button class="btn-primary" style="flex:1;" onclick="runFloorReport()">Load Floor Report</button>
+          </div>
+          <div id="flRpBody" class="record-box" style="max-height:360px;">
+            <div class="empty-msg">Click "Load Floor Report" to calculate floor-wise output & efficiency.</div>
+          </div>
+        `;
+        setTimeout(() => runFloorReport(), 50);
       } else if (key === 'switchAssignment') {
         title.textContent = 'Switch Daily Assignment (1st Floor Live)';
         body.innerHTML = `
@@ -1354,15 +1434,22 @@
           <div id="featRecords" class="record-box hidden"></div>
         `;
       } else if (key === 'skillMatrix') {
-        title.textContent = 'Multi-Skill Matrix & Record Audit';
+        title.textContent = 'Operator Skill Matrix';
         body.innerHTML = `
-          <div class="skill-row"><span>Total Skill Records</span><span class="status-pill">${totalSkillCount}</span></div>
-          <div class="skill-row"><span>Processes Mapped</span><span class="status-pill">${allProcesses.length}</span></div>
-          <div class="action-btn-row">
-            <button class="btn-secondary" onclick="loadRecentRecords('employee_skills')">Check Recent Skills</button>
+          <div class="form-row-2" style="margin-bottom:10px;">
+            <input type="text" id="smSearch" placeholder="Search operator name or ID..." oninput="renderOperatorSkillMatrix()" />
+            <select id="smMinLevel" onchange="renderOperatorSkillMatrix()">
+              <option value="0">All Levels (1–5)</option>
+              <option value="3">Level 3+ (Multi-Skill)</option>
+              <option value="4">Level 4+ (Skilled)</option>
+              <option value="5">Level 5 (Expert)</option>
+            </select>
           </div>
-          <div id="featRecords" class="record-box hidden"></div>
+          <div id="smBody" class="record-box" style="max-height:380px;">
+            <div class="empty-msg">Loading operator skill matrix...</div>
+          </div>
         `;
+        setTimeout(() => renderOperatorSkillMatrix(), 50);
       }
       openModal('featureModal');
     }
@@ -1452,7 +1539,7 @@
       const efficiency = availableMin > 0 ? +((earnedMin / availableMin) * 100).toFixed(2) : 0;
 
       if (targetEl) targetEl.textContent = String(targetQty);
-      if (effEl) effEl.textContent = `${efficiency}%`;
+      if (effEl) { const b = getEffBand(efficiency); effEl.textContent = `${efficiency}%`; effEl.className = `eff-banner-val ${b.valCls}`; }
       if (earnEl) earnEl.textContent = earnedMin.toFixed(1);
       return { smv, hours, totalQty, targetQty, earnedMin, efficiency };
     }
@@ -1585,64 +1672,86 @@
       await loadRecentRecords('employee_skills');
     }
 
+
+    function getEffBand(eff) {
+      const n = Number(eff || 0);
+      if (n >= 85) return { key: 'green', label: `${n.toFixed(1)}%`, cls: 'eff-green', valCls: 'eff-val-green' };
+      if (n >= 75) return { key: 'yellow', label: `${n.toFixed(1)}%`, cls: 'eff-yellow', valCls: 'eff-val-yellow' };
+      return { key: 'red', label: `${n.toFixed(1)}%`, cls: 'eff-red', valCls: 'eff-val-red' };
+    }
+
+    function normalizeDateStr(val) {
+      if (!val) return '';
+      return String(val).slice(0, 10);
+    }
+
+    function onPeriodTypeChange() {
+      const mode = document.getElementById('rpPeriodType')?.value || 'custom';
+      if (mode !== 'custom') setReportRange(mode);
+    }
+
     function setReportRange(mode) {
       const fromEl = document.getElementById('rpFrom');
       const toEl = document.getElementById('rpTo');
       const today = todayISO();
       if (toEl) toEl.value = today;
+      if (mode === 'daily' && fromEl) fromEl.value = today;
       if (mode === 'weekly' && fromEl) fromEl.value = shiftDateISO(-6);
       if (mode === 'monthly' && fromEl) {
         const d = new Date();
         fromEl.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
       }
-      if (mode === 'all' && fromEl) fromEl.value = '2026-11-01';
+      if (mode === 'all' && fromEl) fromEl.value = '2020-01-01';
     }
 
     async function runPeriodReport() {
-      const empRaw = document.getElementById('rpEmpCode')?.value.trim() || '';
+      const empRaw = document.getElementById('rpEmpCode')?.value.trim().toLowerCase() || '';
       const emp = empRaw ? findEmployeeByCodeOrId(empRaw) : null;
-      const fromDate = document.getElementById('rpFrom')?.value || '2026-11-01';
-      const toDate = document.getElementById('rpTo')?.value || todayISO();
+      const machineId = document.getElementById('rpMachine')?.value || 'all';
+      const machineName = machineId === 'all' ? '' : String(processMap.get(String(machineId)) || '').toLowerCase();
+      const effBand = document.getElementById('rpEffBand')?.value || 'all';
+
+      let fromDate = document.getElementById('rpFrom')?.value || '2020-01-01';
+      let toDate = document.getElementById('rpTo')?.value || todayISO();
+      if (fromDate > toDate) { const tmp = fromDate; fromDate = toDate; toDate = tmp; }
 
       const empMap = new Map(allEmployees.map(e => [String(e.id), e]));
       const combined = [];
 
-      // 1. Fetch from daily_operator_production (matched by card_no)
+      // Fetch without strict server-side date-string mismatch, then filter cleanly by YYYY-MM-DD
       try {
-        let q1 = db.from('daily_operator_production').select('*').gte('work_date', fromDate).lte('work_date', toDate).limit(2000);
-        const cardFilter = emp ? String(emp.employee_code || '') : empRaw;
-        if (cardFilter) q1 = q1.eq('card_no', cardFilter);
-        const { data: dRows, error: dErr } = await q1;
+        const { data: dRows, error: dErr } = await db.from('daily_operator_production').select('*').limit(3000);
         if (!dErr && Array.isArray(dRows)) {
           dRows.forEach(r => {
+            const wd = normalizeDateStr(r.work_date || r.created_at);
+            if (wd && (wd < fromDate || wd > toDate)) return;
             const hrs = Number(r.working_hr || 0);
             const qty = Number(r.achieve_qty || 0);
             const target = Number(r.target_qty || 0);
             const eff = Number(r.efficiency ?? (target > 0 ? (qty / target) * 100 : 0));
             const eMatch = allEmployees.find(e => String(e.employee_code || '') === String(r.card_no || ''));
             combined.push({
-              work_date: r.work_date || todayISO(),
+              work_date: wd || '-',
               employee_code: r.card_no || '',
               employee_name: eMatch?.full_name || r.card_no || 'Operator',
               line_name: r.line_info || '-',
+              process_id: '',
               process_name: r.process_name || '-',
               hours: hrs,
               total_qty: qty,
               target_qty: target,
-              efficiency: +eff.toFixed(2),
-              source: 'daily_op'
+              efficiency: +eff.toFixed(2)
             });
           });
         }
       } catch (e) { console.warn('daily_operator_production error:', e); }
 
-      // 2. Fetch from hourly_individual_production (matched by employee_id)
       try {
-        let q2 = db.from('hourly_individual_production').select('*').gte('work_date', fromDate).lte('work_date', toDate).limit(2000);
-        if (emp) q2 = q2.eq('employee_id', emp.id);
-        const { data: hRows, error: hErr } = await q2;
+        const { data: hRows, error: hErr } = await db.from('hourly_individual_production').select('*').limit(3000);
         if (!hErr && Array.isArray(hRows)) {
           hRows.forEach(r => {
+            const wd = normalizeDateStr(r.work_date || r.created_at);
+            if (wd && (wd < fromDate || wd > toDate)) return;
             const eObj = empMap.get(String(r.employee_id));
             const hrs = Number(r.hour_no || 0);
             const qty = Number(r.output_qty || 0);
@@ -1650,58 +1759,72 @@
             const target = smv && hrs ? Math.round((hrs * 60) / smv) : 0;
             const eff = target > 0 ? +((qty / target) * 100).toFixed(2) : 0;
             combined.push({
-              work_date: r.work_date || todayISO(),
+              work_date: wd || '-',
               employee_code: eObj?.employee_code || '',
               employee_name: eObj?.full_name || String(r.employee_id || 'Operator'),
               line_name: lineMetaMap.get(String(r.line_id || ''))?.line_name || String(r.line_id || '-'),
+              process_id: String(r.process_id || ''),
               process_name: processMap.get(String(r.process_id || '')) || String(r.process_id || '-'),
               hours: hrs,
               total_qty: qty,
               target_qty: target,
-              efficiency: eff,
-              source: 'hourly_ind'
+              efficiency: eff
             });
           });
         }
       } catch (e) { console.warn('hourly_individual_production error:', e); }
 
-      // 3. Include local drafts for instant feedback
-      const localRows = readJsonStorage(LOCAL_QUEUE_KEY, []).filter(r => {
-        const wd = r.work_date || todayISO();
-        const inRange = wd >= fromDate && wd <= toDate;
-        const matchEmp = !empRaw
-          || (emp && String(r.employee_id) === String(emp.id))
-          || String(r.employee_code || '') === empRaw;
-        return inRange && matchEmp && r.saved_mode === 'local_draft';
-      });
+      const localRows = readJsonStorage(LOCAL_QUEUE_KEY, []).filter(r => r.saved_mode === 'local_draft');
       localRows.forEach(r => {
+        const wd = normalizeDateStr(r.work_date || r.created_at);
+        if (wd && (wd < fromDate || wd > toDate)) return;
         combined.push({
-          work_date: r.work_date || todayISO(),
+          work_date: wd || '-',
           employee_code: r.employee_code || '',
           employee_name: r.employee_name || 'Draft',
           line_name: r.line_name || '-',
+          process_id: String(r.process_id || ''),
           process_name: r.process_name || '-',
           hours: Number(r.working_hours || r.hour_no || 0),
           total_qty: Number(r.total_qty || r.output_qty || 0),
           target_qty: Number(r.target_qty || 0),
-          efficiency: Number(r.efficiency || 0),
-          source: 'draft'
+          efficiency: Number(r.efficiency || 0)
         });
       });
 
-      const totalHours = +combined.reduce((s, r) => s + r.hours, 0).toFixed(1);
-      const totalQty = combined.reduce((s, r) => s + r.total_qty, 0);
-      const totalTarget = combined.reduce((s, r) => s + r.target_qty, 0);
-      const effRows = combined.filter(r => r.efficiency > 0);
-      const avgEff = totalTarget > 0
-        ? ((totalQty / totalTarget) * 100).toFixed(2)
-        : (effRows.length ? (effRows.reduce((s, r) => s + r.efficiency, 0) / effRows.length).toFixed(2) : '0.00');
+      const filtered = combined.filter(r => {
+        if (empRaw) {
+          const hitCode = String(r.employee_code || '').toLowerCase().includes(empRaw);
+          const hitName = String(r.employee_name || '').toLowerCase().includes(empRaw);
+          const hitExact = emp && (String(r.employee_code || '') === String(emp.employee_code || ''));
+          if (!hitCode && !hitName && !hitExact) return false;
+        }
+        if (machineId !== 'all') {
+          const hitId = r.process_id && String(r.process_id) === String(machineId);
+          const hitName = machineName && String(r.process_name || '').toLowerCase().includes(machineName);
+          if (!hitId && !hitName) return false;
+        }
+        if (effBand !== 'all') {
+          if (getEffBand(r.efficiency).key !== effBand) return false;
+        }
+        return true;
+      }).sort((a, b) => String(b.work_date).localeCompare(String(a.work_date)));
+
+      const totalHours = +filtered.reduce((s, r) => s + r.hours, 0).toFixed(1);
+      const totalQty = filtered.reduce((s, r) => s + r.total_qty, 0);
+      const totalTarget = filtered.reduce((s, r) => s + r.target_qty, 0);
+      const effRows = filtered.filter(r => r.efficiency > 0);
+      const avgEffNum = totalTarget > 0
+        ? (totalQty / totalTarget) * 100
+        : (effRows.length ? effRows.reduce((s, r) => s + r.efficiency, 0) / effRows.length : 0);
+      const avgEff = avgEffNum.toFixed(2);
+      const avgBand = getEffBand(avgEffNum);
 
       lastReportState = {
         label: emp ? `${emp.full_name} (${emp.employee_code})` : (empRaw || 'All Operators'),
         fromDate, toDate,
         totalHours, totalQty, totalTarget, avgEff,
-        rows: combined
+        rows: filtered
       };
 
       const sumEl = document.getElementById('rpSummary');
@@ -1710,13 +1833,13 @@
         <div class="stat-box"><div class="stat-val">${totalQty}</div><div class="stat-lbl">Total Pcs</div></div>
         <div class="stat-box"><div class="stat-val blue">${totalHours}</div><div class="stat-lbl">Total Hours</div></div>
         <div class="stat-box"><div class="stat-val amber">${totalTarget}</div><div class="stat-lbl">Target Pcs</div></div>
-        <div class="stat-box"><div class="stat-val">${avgEff}%</div><div class="stat-lbl">Avg Efficiency</div></div>
+        <div class="stat-box"><div class="stat-val ${avgBand.valCls}">${avgEff}%</div><div class="stat-lbl">Avg Efficiency</div></div>
       `;
 
       const tblWrap = document.getElementById('rpTableWrap');
       tblWrap.classList.remove('hidden');
-      if (!combined.length) {
-        tblWrap.innerHTML = '<div class="empty-msg">No records found for this operator and date range. Try leaving Operator blank or selecting Nov–Dec 2026.</div>';
+      if (!filtered.length) {
+        tblWrap.innerHTML = '<div class="empty-msg">No records match the selected date range, machine, or efficiency band.</div>';
         setFeedback('err', 'No data found in the selected range.');
         return;
       }
@@ -1727,22 +1850,143 @@
               <tr><th>Date</th><th>Operator</th><th>Line</th><th>Process</th><th>Hrs</th><th>Total</th><th>Eff%</th></tr>
             </thead>
             <tbody>
-              ${combined.map(r => `
+              ${filtered.map(r => {
+                const b = getEffBand(r.efficiency);
+                return `
+                  <tr>
+                    <td>${r.work_date}</td>
+                    <td>${r.employee_name}</td>
+                    <td>${r.line_name}</td>
+                    <td>${r.process_name}</td>
+                    <td>${r.hours}</td>
+                    <td>${r.total_qty}</td>
+                    <td><span class="eff-badge ${b.cls}">${b.label}</span></td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+      setFeedback('ok', `${lastReportState.label} • ${fromDate} to ${toDate} • ${filtered.length} records loaded.`);
+    }
+
+    async function renderOperatorSkillMatrix() {
+      const box = document.getElementById('smBody');
+      if (!box) return;
+      const q = (document.getElementById('smSearch')?.value || '').trim().toLowerCase();
+      const minLvl = Number(document.getElementById('smMinLevel')?.value || 0);
+
+      const { data: skills, error } = await db.from('employee_skills').select('*').limit(5000);
+      if (error) {
+        box.innerHTML = '<div class="empty-msg" style="color:var(--danger);">Unable to load skill matrix.</div>';
+        return;
+      }
+      const empMap = new Map(allEmployees.map(e => [String(e.id), e]));
+      const grouped = new Map();
+
+      (skills || []).forEach(s => {
+        const lvl = Number(s.skill_level ?? s.rating ?? 0);
+        if (lvl < minLvl) return;
+        const eid = String(s.employee_id || '');
+        const e = empMap.get(eid);
+        const name = e?.full_name || `ID ${eid}`;
+        const code = e?.employee_code || '';
+        const proc = processMap.get(String(s.process_id || '')) || s.process_name || 'Process';
+        if (q && !name.toLowerCase().includes(q) && !String(code).toLowerCase().includes(q) && !proc.toLowerCase().includes(q)) return;
+
+        if (!grouped.has(eid)) grouped.set(eid, { name, code, skills: [], maxLvl: 0 });
+        const g = grouped.get(eid);
+        g.skills.push(`${proc} (L${lvl})`);
+        if (lvl > g.maxLvl) g.maxLvl = lvl;
+      });
+
+      const rows = [...grouped.values()].sort((a, b) => b.skills.length - a.skills.length || b.maxLvl - a.maxLvl);
+      if (!rows.length) {
+        box.innerHTML = '<div class="empty-msg">No matching operators in skill matrix.</div>';
+        return;
+      }
+      box.innerHTML = `
+        <div class="table-wrap">
+          <table class="matrix-table">
+            <thead><tr><th>Operator</th><th>ID</th><th>Skills</th><th>Processes</th></tr></thead>
+            <tbody>
+              ${rows.slice(0, 80).map(r => `
                 <tr>
-                  <td>${r.work_date}</td>
-                  <td>${r.employee_name}</td>
-                  <td>${r.line_name}</td>
-                  <td>${r.process_name}</td>
-                  <td>${r.hours}</td>
-                  <td>${r.total_qty}</td>
-                  <td>${r.efficiency}%</td>
+                  <td style="font-weight:600;">${r.name}</td>
+                  <td>${r.code || '-'}</td>
+                  <td><span class="status-pill">${r.skills.length}</span></td>
+                  <td style="font-size:11.5px;color:var(--muted);">${r.skills.join(', ')}</td>
                 </tr>
               `).join('')}
             </tbody>
           </table>
         </div>
       `;
-      setFeedback('ok', `${lastReportState.label} • ${fromDate} to ${toDate} • ${combined.length} records loaded.`);
+    }
+
+    async function runFloorReport() {
+      const box = document.getElementById('flRpBody');
+      if (!box) return;
+      let fromDate = document.getElementById('flRpFrom')?.value || '2020-01-01';
+      let toDate = document.getElementById('flRpTo')?.value || todayISO();
+      if (fromDate > toDate) { const tmp = fromDate; fromDate = toDate; toDate = tmp; }
+
+      const stats = FLOOR_META.map(f => ({ ...f, totalQty: 0, totalTarget: 0, records: 0 }));
+      const matchFloor = (lineStr) => {
+        const m = String(lineStr || '').match(/(\d+)/);
+        const ln = m ? Number(m[1]) : 0;
+        return stats.find(f => ln >= f.min && ln <= f.max) || stats[0];
+      };
+
+      const { data: dRows } = await db.from('daily_operator_production').select('*').limit(3000);
+      (dRows || []).forEach(r => {
+        const wd = normalizeDateStr(r.work_date || r.created_at);
+        if (wd && (wd < fromDate || wd > toDate)) return;
+        const fl = matchFloor(r.line_info);
+        fl.totalQty += Number(r.achieve_qty || 0);
+        fl.totalTarget += Number(r.target_qty || 0);
+        fl.records += 1;
+      });
+
+      const { data: hRows } = await db.from('hourly_individual_production').select('*').limit(3000);
+      (hRows || []).forEach(r => {
+        const wd = normalizeDateStr(r.work_date || r.created_at);
+        if (wd && (wd < fromDate || wd > toDate)) return;
+        const lineName = lineMetaMap.get(String(r.line_id || ''))?.line_name || r.line_id;
+        const fl = matchFloor(lineName);
+        const qty = Number(r.output_qty || 0);
+        const hrs = Number(r.hour_no || 0);
+        const smv = Number(processObjMap.get(String(r.process_id || ''))?._smv || 0);
+        const target = smv && hrs ? Math.round((hrs * 60) / smv) : 0;
+        fl.totalQty += qty;
+        fl.totalTarget += target;
+        fl.records += 1;
+      });
+
+      box.innerHTML = `
+        <div class="table-wrap">
+          <table class="matrix-table">
+            <thead><tr><th>Floor</th><th>Lines</th><th>Records</th><th>Output</th><th>Target</th><th>Efficiency</th></tr></thead>
+            <tbody>
+              ${stats.map(f => {
+                const eff = f.totalTarget > 0 ? (f.totalQty / f.totalTarget) * 100 : 0;
+                const b = getEffBand(eff);
+                return `
+                  <tr>
+                    <td style="font-weight:700;">${f.name}</td>
+                    <td>${f.lines}</td>
+                    <td>${f.records}</td>
+                    <td>${f.totalQty}</td>
+                    <td>${f.totalTarget}</td>
+                    <td><span class="eff-badge ${b.cls}">${f.totalTarget > 0 ? b.label : '—'}</span></td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
     }
 
     function exportReportExcel() {
@@ -1780,6 +2024,36 @@
       setFeedback('ok', 'PDF file download started.');
     }
 
+    function formatRecordRow(tableName, row) {
+      const empObj = row.employee_id ? allEmployees.find(e => String(e.id) === String(row.employee_id)) : null;
+      const empLabel = empObj
+        ? `${empObj.full_name} (${empObj.employee_code || ''})`
+        : (row.card_no || row.employee_code || '');
+      const lineLabel = row.line_id
+        ? (lineMetaMap.get(String(row.line_id))?.line_name || row.line_id)
+        : (row.line_info || '');
+      const procLabel = row.process_id
+        ? (processMap.get(String(row.process_id)) || row.process_id)
+        : (row.process_name || '');
+
+      const parts = [];
+      if (row.work_date || row.assignment_date || row.evaluated_at) {
+        parts.push(`Date: ${row.work_date || row.assignment_date || row.evaluated_at}`);
+      }
+      if (empLabel) parts.push(`Operator: ${empLabel}`);
+      if (lineLabel) parts.push(`Line: ${lineLabel}`);
+      if (procLabel) parts.push(`Process: ${procLabel}`);
+      if (row.hour_no !== undefined && row.hour_no !== null) parts.push(`Hours: ${row.hour_no}`);
+      if (row.output_qty !== undefined && row.output_qty !== null) parts.push(`Output: ${row.output_qty} pcs`);
+      if (row.target_qty !== undefined && row.target_qty !== null) parts.push(`Target: ${row.target_qty} pcs`);
+      if (row.achieve_qty !== undefined && row.achieve_qty !== null) parts.push(`Achieved: ${row.achieve_qty} pcs`);
+      if (row.efficiency !== undefined && row.efficiency !== null) parts.push(`Eff: ${row.efficiency}%`);
+      if (row.skill_level !== undefined && row.skill_level !== null) parts.push(`Level: ${row.skill_level}`);
+      if (row.status) parts.push(`Status: ${row.status}`);
+
+      return parts.length ? parts.join(' • ') : 'Record saved';
+    }
+
     async function loadRecentRecords(tableName) {
       const box = document.getElementById('featRecords');
       if (!box) return;
@@ -1788,16 +2062,17 @@
 
       const { data, error } = await db.from(tableName).select('*').order('id', { ascending: false }).limit(10);
       if (error) {
-        box.innerHTML = `<div class="empty-msg" style="color:var(--danger);">${tableName}: ${error.message}</div>`;
+        box.innerHTML = `<div class="empty-msg" style="color:var(--danger);">Unable to load records right now.</div>`;
         return;
       }
       if (!data || !data.length) {
-        box.innerHTML = `<div class="empty-msg">No records found in ${tableName}.</div>`;
+        box.innerHTML = `<div class="empty-msg">No records found.</div>`;
         return;
       }
       box.innerHTML = data.map((row, i) => `
-        <div style="padding:6px 0; border-bottom:1px solid var(--border); word-break:break-word;">
-          <strong>#${i + 1} (${tableName})</strong> ${JSON.stringify(row)}
+        <div style="padding:8px 2px; border-bottom:1px solid var(--border); line-height:1.45;">
+          <div style="font-weight:700; color:var(--accent); font-size:11.5px;">#${i + 1}</div>
+          <div style="font-size:12.5px; color:var(--text); margin-top:2px;">${formatRecordRow(tableName, row)}</div>
         </div>
       `).join('');
     }
