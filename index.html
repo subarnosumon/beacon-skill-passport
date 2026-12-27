@@ -12,8 +12,9 @@
     :root {
       --bg: #0b1120;
       --bg-glow: #172544;
-      --bg-grid: rgba(148, 163, 184, 0.055);
-      --bg-grid-major: rgba(59, 130, 246, 0.075);
+      --mesh-1: rgba(16, 185, 129, 0.11);
+      --mesh-2: rgba(59, 130, 246, 0.13);
+      --mesh-3: rgba(99, 102, 241, 0.09);
       --card: rgba(23, 33, 56, 0.78);
       --card-solid: #141e33;
       --surface-2: rgba(11, 17, 32, 0.65);
@@ -32,8 +33,9 @@
     html[data-theme="light"] {
       --bg: #eef2f7;
       --bg-glow: #dbeafe;
-      --bg-grid: rgba(15, 23, 42, 0.055);
-      --bg-grid-major: rgba(37, 99, 235, 0.07);
+      --mesh-1: rgba(16, 185, 129, 0.10);
+      --mesh-2: rgba(59, 130, 246, 0.10);
+      --mesh-3: rgba(99, 102, 241, 0.07);
       --card: rgba(255, 255, 255, 0.84);
       --card-solid: #ffffff;
       --surface-2: rgba(241, 245, 249, 0.92);
@@ -59,12 +61,12 @@
     body {
       background-color: var(--bg);
       background-image:
-        radial-gradient(circle at top, var(--bg-glow) 0%, var(--bg) 60%),
-        linear-gradient(to right, var(--bg-grid) 1px, transparent 1px),
-        linear-gradient(to bottom, var(--bg-grid) 1px, transparent 1px),
-        linear-gradient(to right, var(--bg-grid-major) 1px, transparent 1px),
-        linear-gradient(to bottom, var(--bg-grid-major) 1px, transparent 1px);
-      background-size: 100% 100%, 24px 24px, 24px 24px, 120px 120px, 120px 120px;
+        radial-gradient(ellipse 80% 50% at 15% 0%, var(--mesh-2) 0%, transparent 60%),
+        radial-gradient(ellipse 70% 45% at 88% 8%, var(--mesh-1) 0%, transparent 55%),
+        radial-gradient(ellipse 65% 50% at 50% 100%, var(--mesh-3) 0%, transparent 65%),
+        linear-gradient(160deg, var(--bg-glow) 0%, var(--bg) 52%, var(--bg) 100%);
+      background-attachment: fixed;
+      background-size: cover;
       color: var(--text);
       min-height: 100vh;
       padding: 0 0 40px;
@@ -305,14 +307,21 @@
 
     .table-wrap { width: 100%; overflow-x: auto; }
     .matrix-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .matrix-table { min-width: 480px; }
     .matrix-table th,
     .matrix-table td {
-      padding: 10px;
+      padding: 10px 12px;
       border-bottom: 1px solid var(--border);
       text-align: left;
-      overflow-wrap: anywhere;
+      vertical-align: top;
     }
-    .matrix-table th { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; }
+    .matrix-table th {
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+    }
     .matrix-row-btn { cursor: pointer; transition: background 0.15s ease; }
     .matrix-row-btn:hover { background: rgba(148, 163, 184, 0.08); }
 
@@ -1009,7 +1018,11 @@
         if (linesRes.error) throw linesRes.error;
         if (empRes.error) throw empRes.error;
 
-        allProcesses = procRes.data || [];
+        allProcesses = (procRes.data || []).sort((a, b) => {
+          const an = String(a.process_name || a.name || a.title || a.operation_name || a.id || '');
+          const bn = String(b.process_name || b.name || b.title || b.operation_name || b.id || '');
+          return an.localeCompare(bn, undefined, { sensitivity: 'base', numeric: true });
+        });
         processMap = new Map();
         processObjMap = new Map();
         allProcesses.forEach(p => {
@@ -1167,11 +1180,12 @@
     function empCardHtml(emp) {
       const nameSafe = (emp.full_name || 'Unknown').replace(/'/g, "\'");
       const codeSafe = String(emp.employee_code || 'N/A').replace(/'/g, "\'");
+      const lineLabel = getLineNameForEmp(emp);
       return `
         <div class="emp-card">
           <div>
             <div class="emp-name">${emp.full_name || 'Unknown'}</div>
-            <div class="emp-meta">ID: ${emp.employee_code || 'N/A'}</div>
+            <div class="emp-meta">ID: ${emp.employee_code || 'N/A'} • Line: <strong>${lineLabel}</strong></div>
           </div>
           <button class="btn-sm" onclick="openPassport('${emp.id}', '${nameSafe}', '${codeSafe}')">View Skills</button>
         </div>
@@ -1437,7 +1451,13 @@
         title.textContent = 'Operator Skill Matrix';
         body.innerHTML = `
           <div class="form-row-2" style="margin-bottom:10px;">
-            <input type="text" id="smSearch" placeholder="Search operator name or ID..." oninput="renderOperatorSkillMatrix()" />
+            <div class="suggest-wrap">
+              <input type="text" id="smSearch" autocomplete="off" inputmode="search"
+                placeholder="Name, ID or Machine/Process..."
+                oninput="renderSkillMatrixSuggestions(); renderOperatorSkillMatrix();"
+                onfocus="renderSkillMatrixSuggestions();" />
+              <div id="smSuggest" class="suggest-list hidden"></div>
+            </div>
             <select id="smMinLevel" onchange="renderOperatorSkillMatrix()">
               <option value="0">All Levels (1–5)</option>
               <option value="3">Level 3+ (Multi-Skill)</option>
@@ -1680,6 +1700,19 @@
       return { key: 'red', label: `${n.toFixed(1)}%`, cls: 'eff-red', valCls: 'eff-val-red' };
     }
 
+    function getLineNameForEmp(emp) {
+      if (!emp) return '-';
+      const mappedId = empLatestLineMap.get(String(emp.id)) || emp.line_id || emp.assigned_line_id;
+      if (mappedId && lineMetaMap.has(String(mappedId))) {
+        const l = lineMetaMap.get(String(mappedId));
+        return l.line_name || l.name || `Line ${mappedId}`;
+      }
+      if (emp.line_name || emp.line_no || emp.line) {
+        return emp.line_name || `Line ${emp.line_no || emp.line}`;
+      }
+      return '-';
+    }
+
     function normalizeDateStr(val) {
       if (!val) return '';
       return String(val).slice(0, 10);
@@ -1718,19 +1751,19 @@
       const empMap = new Map(allEmployees.map(e => [String(e.id), e]));
       const combined = [];
 
-      // Fetch without strict server-side date-string mismatch, then filter cleanly by YYYY-MM-DD
+      // Fetch without strict server-side date-string mismatch; support both exact range and fallback/empty-date rows
+      const outOfRangeRows = [];
       try {
         const { data: dRows, error: dErr } = await db.from('daily_operator_production').select('*').limit(3000);
         if (!dErr && Array.isArray(dRows)) {
           dRows.forEach(r => {
-            const wd = normalizeDateStr(r.work_date || r.created_at);
-            if (wd && (wd < fromDate || wd > toDate)) return;
+            const wd = normalizeDateStr(r.work_date || r.created_at || r.date || r.report_date);
             const hrs = Number(r.working_hr || 0);
             const qty = Number(r.achieve_qty || 0);
             const target = Number(r.target_qty || 0);
             const eff = Number(r.efficiency ?? (target > 0 ? (qty / target) * 100 : 0));
             const eMatch = allEmployees.find(e => String(e.employee_code || '') === String(r.card_no || ''));
-            combined.push({
+            const item = {
               work_date: wd || '-',
               employee_code: r.card_no || '',
               employee_name: eMatch?.full_name || r.card_no || 'Operator',
@@ -1741,7 +1774,9 @@
               total_qty: qty,
               target_qty: target,
               efficiency: +eff.toFixed(2)
-            });
+            };
+            if (!wd || (wd >= fromDate && wd <= toDate)) combined.push(item);
+            else outOfRangeRows.push(item);
           });
         }
       } catch (e) { console.warn('daily_operator_production error:', e); }
@@ -1750,15 +1785,14 @@
         const { data: hRows, error: hErr } = await db.from('hourly_individual_production').select('*').limit(3000);
         if (!hErr && Array.isArray(hRows)) {
           hRows.forEach(r => {
-            const wd = normalizeDateStr(r.work_date || r.created_at);
-            if (wd && (wd < fromDate || wd > toDate)) return;
+            const wd = normalizeDateStr(r.work_date || r.created_at || r.date);
             const eObj = empMap.get(String(r.employee_id));
             const hrs = Number(r.hour_no || 0);
             const qty = Number(r.output_qty || 0);
             const smv = Number(processObjMap.get(String(r.process_id || ''))?._smv || 0);
             const target = smv && hrs ? Math.round((hrs * 60) / smv) : 0;
             const eff = target > 0 ? +((qty / target) * 100).toFixed(2) : 0;
-            combined.push({
+            const item = {
               work_date: wd || '-',
               employee_code: eObj?.employee_code || '',
               employee_name: eObj?.full_name || String(r.employee_id || 'Operator'),
@@ -1769,7 +1803,9 @@
               total_qty: qty,
               target_qty: target,
               efficiency: eff
-            });
+            };
+            if (!wd || (wd >= fromDate && wd <= toDate)) combined.push(item);
+            else outOfRangeRows.push(item);
           });
         }
       } catch (e) { console.warn('hourly_individual_production error:', e); }
@@ -1777,8 +1813,7 @@
       const localRows = readJsonStorage(LOCAL_QUEUE_KEY, []).filter(r => r.saved_mode === 'local_draft');
       localRows.forEach(r => {
         const wd = normalizeDateStr(r.work_date || r.created_at);
-        if (wd && (wd < fromDate || wd > toDate)) return;
-        combined.push({
+        const item = {
           work_date: wd || '-',
           employee_code: r.employee_code || '',
           employee_name: r.employee_name || 'Draft',
@@ -1789,10 +1824,12 @@
           total_qty: Number(r.total_qty || r.output_qty || 0),
           target_qty: Number(r.target_qty || 0),
           efficiency: Number(r.efficiency || 0)
-        });
+        };
+        if (!wd || (wd >= fromDate && wd <= toDate)) combined.push(item);
+        else outOfRangeRows.push(item);
       });
 
-      const filtered = combined.filter(r => {
+      const applyFilters = (arr) => arr.filter(r => {
         if (empRaw) {
           const hitCode = String(r.employee_code || '').toLowerCase().includes(empRaw);
           const hitName = String(r.employee_name || '').toLowerCase().includes(empRaw);
@@ -1808,7 +1845,18 @@
           if (getEffBand(r.efficiency).key !== effBand) return false;
         }
         return true;
-      }).sort((a, b) => String(b.work_date).localeCompare(String(a.work_date)));
+      });
+
+      let usedFallback = false;
+      let filtered = applyFilters(combined);
+      if (!filtered.length && outOfRangeRows.length) {
+        const fb = applyFilters(outOfRangeRows);
+        if (fb.length) {
+          filtered = fb;
+          usedFallback = true;
+        }
+      }
+      filtered = filtered.sort((a, b) => String(b.work_date).localeCompare(String(a.work_date)));
 
       const totalHours = +filtered.reduce((s, r) => s + r.hours, 0).toFixed(1);
       const totalQty = filtered.reduce((s, r) => s + r.total_qty, 0);
@@ -1839,11 +1887,12 @@
       const tblWrap = document.getElementById('rpTableWrap');
       tblWrap.classList.remove('hidden');
       if (!filtered.length) {
-        tblWrap.innerHTML = '<div class="empty-msg">No records match the selected date range, machine, or efficiency band.</div>';
-        setFeedback('err', 'No data found in the selected range.');
+        tblWrap.innerHTML = '<div class="empty-msg">No records match the selected operator, machine, or efficiency band.</div>';
+        setFeedback('err', 'No data found for this selection.');
         return;
       }
       tblWrap.innerHTML = `
+        ${usedFallback ? `<div class="empty-msg" style="color:var(--amber);padding-top:0;">Showing available records outside ${fromDate}–${toDate} (no rows recorded inside that exact range).</div>` : ''}
         <div class="table-wrap">
           <table class="matrix-table">
             <thead>
@@ -1868,7 +1917,63 @@
           </table>
         </div>
       `;
-      setFeedback('ok', `${lastReportState.label} • ${fromDate} to ${toDate} • ${filtered.length} records loaded.`);
+      setFeedback('ok', `${lastReportState.label} • ${usedFallback ? 'Fallback records' : `${fromDate} to ${toDate}`} • ${filtered.length} records loaded.`);
+      return;
+      // dead code guard
+    }
+
+    function renderSkillMatrixSuggestions() {
+      const input = document.getElementById('smSearch');
+      const list = document.getElementById('smSuggest');
+      if (!input || !list) return;
+      const q = input.value.trim().toLowerCase();
+
+      const empHits = allEmployees
+        .filter(e => !q || String(e.employee_code || '').toLowerCase().includes(q) || String(e.full_name || '').toLowerCase().includes(q))
+        .slice(0, 6)
+        .map(e => ({
+          label: `${e.full_name || 'Operator'}`,
+          tag: String(e.employee_code || e.id || ''),
+          pick: String(e.employee_code || e.full_name || '')
+        }));
+
+      const procHits = allProcesses
+        .map(p => String(p.process_name || p.name || p.title || p.operation_name || ''))
+        .filter(name => name && (!q || name.toLowerCase().includes(q)))
+        .slice(0, 5)
+        .map(name => ({
+          label: name,
+          tag: 'Process',
+          pick: name
+        }));
+
+      const items = [...empHits, ...procHits];
+      if (!items.length) {
+        list.innerHTML = '<div class="empty-msg">No matching ID, name, or machine.</div>';
+        list.classList.remove('hidden');
+        return;
+      }
+
+      list.innerHTML = items.map(it => {
+        const safePick = it.pick.replace(/'/g, "\\'");
+        return `
+          <div class="suggest-item"
+            onmousedown="event.preventDefault(); pickSkillMatrixSuggestion('${safePick}')"
+            onclick="pickSkillMatrixSuggestion('${safePick}')">
+            <span>${it.label}</span>
+            <span class="suggest-code">${it.tag}</span>
+          </div>
+        `;
+      }).join('');
+      list.classList.remove('hidden');
+    }
+
+    function pickSkillMatrixSuggestion(val) {
+      const input = document.getElementById('smSearch');
+      const list = document.getElementById('smSuggest');
+      if (input) input.value = val;
+      if (list) list.classList.add('hidden');
+      renderOperatorSkillMatrix();
     }
 
     async function renderOperatorSkillMatrix() {
@@ -1895,13 +2000,18 @@
         const proc = processMap.get(String(s.process_id || '')) || s.process_name || 'Process';
         if (q && !name.toLowerCase().includes(q) && !String(code).toLowerCase().includes(q) && !proc.toLowerCase().includes(q)) return;
 
-        if (!grouped.has(eid)) grouped.set(eid, { name, code, skills: [], maxLvl: 0 });
+        if (!grouped.has(eid)) grouped.set(eid, { name, code, skillItems: [], maxLvl: 0 });
         const g = grouped.get(eid);
-        g.skills.push(`${proc} (L${lvl})`);
+        g.skillItems.push({ proc: String(proc), lvl });
         if (lvl > g.maxLvl) g.maxLvl = lvl;
       });
 
-      const rows = [...grouped.values()].sort((a, b) => b.skills.length - a.skills.length || b.maxLvl - a.maxLvl);
+      const rows = [...grouped.values()].map(r => {
+        r.skillItems.sort((a, b) => a.proc.localeCompare(b.proc, undefined, { sensitivity: 'base', numeric: true }));
+        r.skills = r.skillItems.map(it => `${it.proc} (L${it.lvl})`);
+        return r;
+      }).sort((a, b) => b.skills.length - a.skills.length || b.maxLvl - a.maxLvl);
+
       if (!rows.length) {
         box.innerHTML = '<div class="empty-msg">No matching operators in skill matrix.</div>';
         return;
@@ -1909,14 +2019,21 @@
       box.innerHTML = `
         <div class="table-wrap">
           <table class="matrix-table">
-            <thead><tr><th>Operator</th><th>ID</th><th>Skills</th><th>Processes</th></tr></thead>
+            <thead>
+              <tr>
+                <th style="min-width:130px;">Operator</th>
+                <th style="min-width:90px;">ID</th>
+                <th style="min-width:65px;">Skills</th>
+                <th style="min-width:200px;">Processes (A–Z)</th>
+              </tr>
+            </thead>
             <tbody>
               ${rows.slice(0, 80).map(r => `
                 <tr>
-                  <td style="font-weight:600;">${r.name}</td>
-                  <td>${r.code || '-'}</td>
+                  <td style="font-weight:600; white-space:nowrap;">${r.name}</td>
+                  <td style="white-space:nowrap;">${r.code || '-'}</td>
                   <td><span class="status-pill">${r.skills.length}</span></td>
-                  <td style="font-size:11.5px;color:var(--muted);">${r.skills.join(', ')}</td>
+                  <td style="font-size:11.5px; color:var(--muted);">${r.skills.join(', ')}</td>
                 </tr>
               `).join('')}
             </tbody>
@@ -2114,16 +2231,19 @@
         }
       }
 
-      const rows = [...procStats.values()].sort((a, b) => b.count - a.count);
+      const rows = [...procStats.values()].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base', numeric: true }));
       const tbody = document.getElementById('machineMatrixBody');
       if (tbody) {
         tbody.innerHTML = rows.slice(0, 12).map(r => {
-          const avgEff = r.effN ? `${(r.effSum / r.effN).toFixed(1)}%` : '—';
+          const avgEffVal = r.effN ? (r.effSum / r.effN) : null;
+          const avgEffHtml = avgEffVal !== null
+            ? `<span class="eff-badge ${getEffBand(avgEffVal).cls}">${avgEffVal.toFixed(1)}%</span>`
+            : '—';
           return `
             <tr class="matrix-row-btn" onclick="document.getElementById('globalSearchInput').value='${r.name.replace(/'/g, '')}'; handleGlobalSearch(); document.getElementById('globalSearchInput').focus();">
               <td style="font-weight:600;">${r.name}</td>
               <td><span class="status-pill">${r.count}</span></td>
-              <td>${avgEff}</td>
+              <td>${avgEffHtml}</td>
               <td>${r.hi}</td>
             </tr>
           `;
